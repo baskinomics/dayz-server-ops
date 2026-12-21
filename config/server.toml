@@ -1,0 +1,47 @@
+[server]
+hostname = "Jupiter Hardcore PvE (TerjeMods)"
+mission = "dayzOffline.chernarusplus"
+port = 2302
+steam_query_port = 27016
+rcon_port = 2306
+max_players = 20
+verify_signatures = 2
+force_same_build = 1
+cpu_count = 4
+limit_fps = 100
+server_time = "SystemTime"
+server_time_acceleration = 4
+server_night_time_acceleration = 2
+server_time_persistent = 1
+instance_id = 1
+storage_auto_fix = 1
+motd = [
+    "Welcome to Jupiter Hardcore PvE (TerjeMods).",
+    "Strict PvE: No PvP. Survive Chernarus together.",
+]
+
+[hardcore]
+disable_3rd_person = 1
+disable_crosshair = 1
+disable_personal_light = 1
+lighting_config = 1
+enable_cfg_gameplay_file = 1
+disable_voip = 0
+von_codec_quality = 20
+
+[paths]
+runtime_root = "~/.local/share/dayz-server"
+client_workshop_dir = "~/.local/share/Steam/steamapps/workshop/content/221100"
+
+[mods]
+# "steamcmd" (declarative default) or "steam_client" (reuse desktop Steam cache)
+source = "steamcmd"
+# "reflink" (Btrfs zero-copy, falls back to copy), "hardlink", or "copy"
+stage_mode = "reflink"
+workshop_collection_url = "https://steamcommunity.com/sharedfiles/filedetails/?id=REPLACE_WITH_COLLECTION_ID"
+
+[access]
+tailscale_ipv4 = "100.x.y.z"
+
+[backup]
+retention_count = 24

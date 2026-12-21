@@ -1,0 +1,65 @@
+# Ordered DayZ mod manifest (array order == -mod= / -serverMod= load order).
+# Verified against TerjeBruoygard/TerjeMods WIKI/en/Install/README.md.
+
+[[mod]]
+id = "1559212036"
+slug = "@cf"
+role = "client_server"
+enabled = true
+
+[[mod]]
+id = "1564026768"
+slug = "@community-online-tools"
+role = "client_server"
+requires = ["@cf"]
+enabled = true
+
+[[mod]]
+id = "3649957186"
+slug = "@terje-core"
+role = "client_server"
+enabled = true
+
+[[mod]]
+id = "3649959707"
+slug = "@terje-compatibility-cot"
+role = "client_server"
+requires = ["@community-online-tools", "@terje-core"]
+enabled = true
+
+[[mod]]
+id = "3649957536"
+slug = "@terje-medicine"
+role = "client_server"
+requires = ["@terje-core"]
+enabled = true
+
+[[mod]]
+id = "3649958397"
+slug = "@terje-skills"
+role = "client_server"
+requires = ["@terje-core"]
+enabled = true
+
+[[mod]]
+id = "3649958757"
+slug = "@terje-radiation"
+role = "client_server"
+requires = ["@terje-core"]
+enabled = true
+
+[[mod]]
+id = "3649959402"
+slug = "@terje-startscreen"
+role = "client_server"
+requires = ["@terje-core", "@terje-skills"]
+enabled = true
+
+# NoPvP - PvE Player Damage Blocker.
+# Verify on its Workshop page whether the active build runs as server_only (-serverMod)
+# or requires client_server (-mod), and test friendly-fire alongside TerjeMedicine.
+[[mod]]
+id = "3716852438"
+slug = "@nopvp"
+role = "server_only"
+enabled = true

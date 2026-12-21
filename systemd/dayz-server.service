@@ -1,0 +1,31 @@
+[Unit]
+Description=Jupiter DayZ Standalone Dedicated Server (Hardcore PvE / TerjeMods)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@@REPO_ROOT@@
+Environment=PYTHONPATH=@@REPO_ROOT@@
+ExecStartPre=/usr/bin/python3 -m dayzctl validate --runtime
+ExecStart=@@REPO_ROOT@@/scripts/start-server.sh
+
+# Clean persistence flush on stop/reboot
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+# Auto-restart on unexpected crash
+Restart=on-failure
+RestartSec=15
+
+# AMD Ryzen 9 7950X3D co-hosting isolation (verify with: lscpu -e=CPU,CORE,L3)
+# Pins server to 4 physical cores on CCD1 (Frequency CCD), leaving CCD0 (3D V-Cache) free for client
+AllowedCPUs=8-11
+Nice=5
+
+# 64 GB host leak guardrails
+MemoryHigh=12G
+MemoryMax=16G
+
+[Install]
+WantedBy=default.target

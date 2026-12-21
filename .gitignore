@@ -1,0 +1,25 @@
+# Secrets and environment files
+secrets.env
+*.env
+!*.env.example
+
+# Python cache / testing
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+
+# Local runtime state (should live outside repo, ignored if placed here)
+runtime/
+backups/
+*.log
+*.RPT
+*.ADM
+*.mdmp
+
+# OS / editor artifacts
+.DS_Store
+*.tmp
+*.swp
+*.swo

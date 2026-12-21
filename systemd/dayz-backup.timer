@@ -1,0 +1,10 @@
+[Unit]
+Description=Run hourly DayZ server persistence backup
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1h
+Unit=dayz-backup.service
+
+[Install]
+WantedBy=timers.target

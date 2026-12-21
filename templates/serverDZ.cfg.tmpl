@@ -1,0 +1,45 @@
+// Rendered by dayzctl — do not edit runtime copy directly.
+
+hostname = "${hostname}";
+password = "${password}";
+passwordAdmin = "${password_admin}";
+
+maxPlayers = ${max_players};
+verifySignatures = ${verify_signatures};
+forceSameBuild = ${force_same_build};
+
+disableVoN = ${disable_voip};
+vonCodecQuality = ${von_codec_quality};
+
+disable3rdPerson = ${disable_3rd_person};
+disableCrosshair = ${disable_crosshair};
+disablePersonalLight = ${disable_personal_light};
+lightingConfig = ${lighting_config};
+enableCfgGameplayFile = ${enable_cfg_gameplay_file};
+
+serverTime = "${server_time}";
+serverTimeAcceleration = ${server_time_acceleration};
+serverNightTimeAcceleration = ${server_night_time_acceleration};
+serverTimePersistent = ${server_time_persistent};
+
+guaranteedUpdates = 1;
+loginQueueConcurrentPlayers = 5;
+loginQueueMaxPlayers = 500;
+
+instanceId = ${instance_id};
+storageAutoFix = ${storage_auto_fix};
+
+steamQueryPort = ${steam_query_port};
+
+motd[] = {
+${motd_items}
+};
+motdInterval = 600;
+
+class Missions
+{
+    class DayZ
+    {
+        template = "${mission}";
+    };
+};
