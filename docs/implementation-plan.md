@@ -1,13 +1,13 @@
 # DayZ Standalone Dedicated Server Implementation Plan (Jupiter / CachyOS)
 
 > [!IMPORTANT]
-> **Handoff Status (MacBook Pro → Jupiter):** Repository scaffolding (`dayzctl/`, `scripts/`, `templates/`, `systemd/`, `config/`, the 7 upstream TerjeMods CE XML overlays under `mission/overlays/custom/`, `docs/friend-setup-windows.md`, and `tests/test_dayzctl.py`) is **complete and verified** on macOS (10/10 unit tests passing, `dayzctl validate` exiting `0`, `bash -n scripts/*.sh` clean).
+> **Handoff Status (MacBook Pro → Jupiter):** Repository scaffolding (`dayzctl/`, `scripts/`, `templates/`, `systemd/`, `config/`, the 7 upstream TerjeMods CE XML overlays under `mission/overlays/custom/`, `docs/friend-setup-windows.md`, and `tests/test_dayzctl.py`) is **complete and reviewed**.
 >
 > When resuming on **Jupiter**, do **not** recreate the scaffold — start at **Phase 1**:
-> 1. Run `./scripts/bootstrap-cachyos.sh`
-> 2. Fill in `~/.local/share/dayz-server/secrets.env` and `config/server.toml` (`tailscale_ipv4`, `workshop_collection_url`)
-> 3. Run the **Phase 2** vanilla smoke test (local `127.0.0.1:2302` + one remote Tailscale friend)
-> 4. Wipe `storage_1/` before the first `TerjeCore` boot, run `python3 -m dayzctl update-mods`, then `python3 -m dayzctl capture-defaults`
+> 1. Run `./scripts/bootstrap-cachyos.sh` (verifies `ufw` status, Btrfs `chattr +C`, and `user@.service` `cpuset` delegation)
+> 2. Fill in `~/.local/share/dayz-server/secrets.env` and `config/server.toml` (`tailscale_ipv4`, `workshop_collection_url`), then run `python3 -m dayzctl render-friend-guide`
+> 3. Run the **Phase 2** vanilla smoke test with `vanilla_mode = true` in `config/server.toml` (local `127.0.0.1:2302` + one remote Tailscale friend)
+> 4. Set `vanilla_mode = false`, wipe `storage_1/*` (preserving the directory so Btrfs `chattr +C` stays intact), verify `NoPvP` (`3716852438`) role on Workshop, run `python3 -m dayzctl update-mods`, boot once, then run `python3 -m dayzctl capture-defaults`
 
 This plan outlines a version-controlled, minimal-dependency **hardcore PvE survival** DayZ Standalone dedicated server (inspired by **IntenZ** without PvP) built around the **[TerjeMods](https://github.com/TerjeBruoygard/TerjeMods)** suite and tailored to **Jupiter** (preferring **CachyOS**, with a Windows fallback only if a hard Windows-only mod requirement arises). It preserves your **Python modules + shell scripts + SteamCMD** workflow using only the Python standard library (`python >= 3.11`), Bash, `git`, `systemd`, SteamCMD, and your existing **Tailscale** setup for remote friend access without needing FiOS router access.
 
@@ -33,10 +33,21 @@ Because you do not have access to the Verizon FiOS router to configure port forw
 
 1. **Least-Privilege Access via Tailscale Node Sharing + ACLs:**
    - Use **Tailscale Node Sharing** to share *only Jupiter* with each friend's free Tailscale account (do not invite them as full members of your personal tailnet).
-   - Restrict friends in your Tailscale ACL policy (and in Jupiter's local `ufw` rules) so incoming traffic on `tailscale0` from friends is limited strictly to DayZ UDP ports (`2302:2305`, `27016`)—keeping SSH (`22`) and your other home devices unreachable.
+   - Restrict friends in your Tailscale ACL policy (and in Jupiter's local `ufw` rules) so incoming traffic on `tailscale0` from friends is limited strictly to DayZ UDP ports (`2302:2305`, `27016`)—keeping SSH (`22`) and your other home devices unreachable. Use `autogroup:shared` as the source (and make sure no broader `"src": ["*"]` rule overrides it):
+     ```json
+     {
+       "grants": [
+         {
+           "src": ["autogroup:shared"],
+           "dst": ["<jupiter-tailscale-ipv4-or-tag>"],
+           "ip": ["udp:2302-2305", "udp:27016"]
+         }
+       ]
+     }
+     ```
 2. **Server Binding, Direct Connect & Windows Friend Onboarding:**
    - Leave `DayZServer` bound to all interfaces (omit `-ip=`) so **you** connect locally via `127.0.0.1:2302` while **friends** connect via Jupiter's Tailscale IPv4 address (`100.x.y.z:2302`, from `tailscale ip -4`).
-   - Because servers behind Tailscale are not listed on the public Steam server browser, maintain a version-controlled Windows onboarding guide (`docs/friend-setup-windows.md`) plus a single **Steam Workshop Collection** link covering all `client_server` mods. Friends install Tailscale for Windows, accept your Node Share invite, click **Subscribe to all**, and join via DayZ Launcher → **Servers** → **Direct Connect** (or the launch options from `dayzctl client-args --host <tailscale-ip>`).
+   - Because servers behind Tailscale are not listed on the public Steam server browser, maintain a version-controlled Windows onboarding guide (`docs/friend-setup-windows.md`, rendered via `python3 -m dayzctl render-friend-guide`) plus a single **Steam Workshop Collection** link covering all `client_server` mods. Friends install Tailscale for Windows, accept your Node Share invite, click **Subscribe to all**, and join via DayZ Launcher → **Servers** → **Direct Connect** (Option A, recommended). Bare `-mod=` launch options on Windows require `!Workshop/@<Exact Workshop Title>` names rather than server slugs.
 3. **Direct P2P & BattlEye Reliability:**
    - Verify via `tailscale status` that friends establish **direct** WireGuard UDP connections (not `relay` DERP hops, which add latency/jitter); FiOS residential NAT normally punches through cleanly to direct tunnels.
    - Keep `tailscale0` MTU at `1280` (Tailscale's Linux default) and connect strictly over IPv4 (`100.x.y.z`) to prevent UDP fragmentation or BattlEye *"Client Not Responding"* kicks.
@@ -48,8 +59,8 @@ Because you do not have access to the Verizon FiOS router to configure port forw
 | Co-Hosting Challenge | Mitigation Built Into This Architecture |
 | :--- | :--- |
 | **Steam Account Session Kick** — SteamCMD requires a Steam account that owns DayZ for AppID `223350` and Workshop AppID `221100`, which disconnects an active desktop Steam client session. | Default to **`source = "steamcmd"`** so `mods.toml` is the strict single source of truth with explicit update control. Add a **pre-flight Steam process guard** in `dayzctl/steam.py` that checks `pgrep -x steam` and aborts cleanly unless `--force` is passed—preventing accidental mid-session kicks. Retain **`source = "steam_client"`** as a config toggle (~15 lines) if you ever want to stage from your client's Workshop cache without closing Steam. |
-| **CPU / Cache Contention on 7950X3D** — Client wants 3D V-Cache (CCD0); server wants peak single-thread GHz (CCD1). | Hard-pin `dayz-server.service` to CCD1 (`AllowedCPUs=8-11`) so CachyOS (`scx` / `amd_x3d_mode=cache`) never migrates server threads onto CCD0. |
-| **Modded Client Joins (Local & Friends)** — Steam's DayZ launcher can be finicky on Proton and doesn't auto-discover mods over Direct Connect reliably. | `dayzctl client-args [--host <ip>]` emits exact matching `-mod=... -connect=... -port=2302` launch flags from `mods.toml` for both you (`127.0.0.1`) and your friends (Jupiter's Tailscale IP). |
+| **CPU / Cache Contention on 7950X3D** — Client wants 3D V-Cache (CCD0); server wants peak single-thread GHz (CCD1). | Hard-pin `dayz-server.service` to CCD1 (`AllowedCPUs=8-11` after enabling `user@.service` `cpuset` delegation, plus `taskset -c 8-11` directly in `scripts/start-server.sh`) so CachyOS (`scx` / `amd_x3d_mode=cache`) never migrates server threads onto CCD0. |
+| **Modded Client Joins (Local & Friends)** — Steam's DayZ launcher can be finicky on Proton and doesn't auto-discover mods over Direct Connect reliably. | `dayzctl client-args [--host <ip> \| --remote] [--mode proton\|slug]` emits `Z:/.../221100/<id>` Workshop paths by default for local Proton (no manual symlinks needed), or `@slug` lists with `--mode slug`. Windows friends should use official DayZ Launcher Direct Connect (Option A in `docs/friend-setup-windows.md`). |
 
 ---
 
@@ -84,17 +95,17 @@ Because DayZ compiles scripts sequentially (`1_Core` → `5_Mission`), **`@cf` +
 > - **Important for PvE & COT:** Disable its optional **"Souls"** mechanic (`StartScreen.SoulsEnabled = false;`) in `TerjeSettings/StartScreen.cfg`, because Souls are earned by killing other players (PvP) and spent on respawn. Also keep `StartScreen.OnActiveGodMode = false;` for COT compatibility. Keep the character creation, skill-picker, and rules screens; leave vanilla-style harsh coastal spawns if you don't want custom spawn picking.
 
 > [!WARNING]
-> **Persistence Lifecycle Rule for `TerjeCore`:** Adding `TerjeCore` to an existing live character database—or removing it later—causes `players.db` schema corruption. Treat TerjeMods as a **Day-0 database commitment**: wipe `storage_1/` cleanly when transitioning from the Phase 2 vanilla smoke test to Phase 3 TerjeMods, and never remove `@terje-core` without a planned server wipe.
+> **Persistence Lifecycle Rule for `TerjeCore`:** Adding `TerjeCore` to an existing live character database—or removing it later—causes `players.db` schema corruption. Treat TerjeMods as a **Day-0 database commitment**: wipe `storage_1/*` cleanly (keeping the `storage_1/` directory itself so Btrfs `chattr +C` persists) when transitioning from the Phase 2 vanilla smoke test to Phase 3 TerjeMods, and never remove `@terje-core` without a planned server wipe.
 
 ### 2.2 IntenZ-Inspired Hardcore Tuning (All Version Controlled)
 
 | Layer | File in Git | Hardcore PvE Tuning |
 | :--- | :--- | :--- |
 | **Server Rules** | `config/server.toml` → `serverDZ.cfg` | `disable3rdPerson = 1` (1PP only), `disableCrosshair = 1`, `disablePersonalLight = 1`, `lightingConfig = 1` (dark nights), `enableCfgGameplayFile = 1`, conservative time acceleration. |
-| **Gameplay Mechanics** | `mission/overlays/cfggameplay.json` | Stricter stamina/movement inertia, darker night/environment defaults, and tuned basebuilding/dismantling rules. |
+| **Gameplay Mechanics** | `mission/overlays/cfggameplay.json` | Stricter stamina/movement inertia, darker night/environment defaults, and tuned basebuilding/dismantling rules. *(When `enableCfgGameplayFile = 1`, `cfggameplay.json` takes precedence for `disablePersonalLight` and `lightingConfig` — keep `config/server.toml` in sync, and diff against stock `cfggameplay.json` / `cfgeconomycore.xml` after Phase 2 download so newer DayZ build fields aren't dropped.)* |
 | **TerjeSettings** | `mission/profiles/TerjeSettings/*.cfg` & `*.xml` | Version-controlled `Core.cfg`, `Skills.cfg` (XP curves & death penalty), `Medicine.cfg` (disease severity, knockout, sleep/fatigue rates), `Radiation.cfg`, and `ScriptableAreasSpawner.xml`. |
 | **Central Economy (CE)** | `mission/overlays/cfgeconomycore.xml` + `custom/*.xml` | Custom `<ce folder="custom">` overlays importing the 7 upstream **TerjeMedicine** / **TerjeSkills** / **TerjeRadiation** / **TerjeStartScreen** `types_terje_*.xml` files into hospital, clinic, hunting, and military loot tiers, while dialing down abundant canned food/military gear to make hunting, fishing, and farming essential. |
-| **Weather & Environment** | `mission/overlays/cfgweather.xml` & `zombie_territories.xml` | Colder/wetter weather profiles (or seasonal rotation via Git branches/overlays) so hypothermia, wet gear, and fire-building matter alongside tougher infected encounters. |
+| **Weather & Environment** | `mission/overlays/cfgweather.xml` & `zombie_territories.xml` *(optional Phase 3 additions)* | Colder/wetter weather profiles (or seasonal rotation via Git branches/overlays) so hypothermia, wet gear, and fire-building matter alongside tougher infected encounters. |
 
 ### 2.3 Enforcing "No PvP" (Recommended Server-Side Blocker)
 
@@ -102,7 +113,7 @@ Vanilla DayZ has no native `disablePvP` flag in `serverDZ.cfg`. For a strict map
 
 - **Recommended Mod: `NoPvP - PvE Player Damage Blocker` (Workshop ID `3716852438`)**
   - **Why this one:** Purpose-built for map-wide PvE without the bloat of zone editors or lawbreaker HUDs (`PVEZ`), and actively maintained unlike `MuchPVE` (whose creator support ended around DayZ 1.26). Configures cleanly via a single version-controlled JSON file (`profiles/NoPvP/NoPvPConfig.json`) while keeping infected, wildlife, diseases, radiation, and cold 100% lethal.
-  - **Server-side vs. Client-side check:** Verify on the Workshop page whether the active build runs purely under `-serverMod=` (`role = "server_only"`) or requires `-mod=` (`role = "client_server"`), and test friendly-fire shots/melee alongside `TerjeMedicine` during Phase 3 to confirm clean compatibility with Terje's bleeding and shock hooks.
+  - **Server-side vs. Client-side check:** Workshop item `3716852438` is commonly distributed as `client_server` (`-mod=`) rather than purely `server_only` (`-serverMod=`). Verify on the Workshop page before first modded boot; if `client_server`, change `role = "client_server"` in `config/mods.toml`, add it to the Steam Workshop Collection, and re-run `python3 -m dayzctl render-friend-guide`. Leave `mission/profiles/NoPvP/` free of a starter `NoPvPConfig.json` until first boot generates the real upstream defaults for `capture-defaults`, and test friendly-fire shots/melee alongside `TerjeMedicine` during Phase 3 to confirm clean compatibility with Terje's bleeding and shock hooks.
 - **Zero-Third-Party Fallback:** If `NoPvP` ever conflicts with `TerjeMedicine`'s custom damage pipeline, you can replace it with a minimal ~40-line local `-serverMod` Enforce Script overriding `PlayerBase.EEOnDamageCalculated` / `EEHitBy` to cancel player-sourced damage—giving you 100% control directly inside Git.
 
 ---
@@ -165,12 +176,13 @@ dayz-server-ops/
 │   └── secrets.env.example              # Template for passwords & Steam username
 ├── templates/
 │   ├── serverDZ.cfg.tmpl                # Rendered into runtime/server/serverDZ.cfg
-│   └── beserver_x64.cfg.tmpl            # Rendered into runtime/server/battleye/beserver_x64.cfg
+│   ├── beserver_x64.cfg.tmpl            # Rendered into runtime/server/battleye/beserver_x64.cfg
+│   └── friend-setup-windows.md.tmpl     # Rendered into docs/friend-setup-windows.md
 ├── mission/
 │   ├── overlays/                        # Modular mission overrides (never commit stock mpmissions/)
 │   │   ├── cfgeconomycore.xml           # Registers custom/ CE XML overlays
 │   │   ├── cfggameplay.json             # Hardcore stamina/inertia/gameplay overrides
-│   │   ├── cfgweather.xml               # Harsher survival weather profile
+│   │   ├── cfgweather.xml               # (Optional Phase 3) Harsher survival weather profile
 │   │   └── custom/
 │   │       ├── types_terje_medicine_required.xml  # Upstream TerjeMedicine required items
 │   │       ├── types_terje_medicine_optional.xml  # Upstream TerjeMedicine optional items
@@ -179,11 +191,11 @@ dayz-server-ops/
 │   │       ├── types_terje_skills.xml             # Upstream TerjeSkills books/items
 │   │       ├── types_terje_radiation.xml          # Upstream TerjeRadiation items
 │   │       └── types_terje_startscreen.xml        # Upstream TerjeStartScreen passport item
-│   ├── init.c                           # Optional custom mission init.c (starting gear/weather)
-│   └── profiles/                        # Version-controlled mod runtime configs
+│   ├── init.c                           # (Optional Phase 3) Custom mission init.c (starting gear/weather)
+│   └── profiles/                        # Version-controlled mod runtime configs (populated via capture-defaults)
 │       ├── TerjeSettings/               # Core.cfg, Skills.cfg, Medicine.cfg, Radiation.cfg, StartScreen/, etc.
-│       ├── PermissionsFramework/        # COT admin roles & Steam64 ID mapping (or rendered from secrets.env)
-│       └── NoPvP/                       # NoPvPConfig.json player-damage blocker config
+│       ├── PermissionsFramework/        # COT admin roles & Steam64 IDs (manual edit after capture-defaults)
+│       └── NoPvP/                       # README only until first boot generates NoPvPConfig.json
 ├── dayzctl/                             # Zero-dependency Python 3.11+ package
 │   ├── __init__.py
 │   ├── __main__.py                      # Entrypoint: python3 -m dayzctl <subcommand>
@@ -192,17 +204,29 @@ dayz-server-ops/
 │   ├── mods.py                          # Load-order rules, staging, lowercasing, .bikey sync
 │   ├── mission.py                       # XML/JSON validation & idempotent mission/TerjeSettings sync
 │   ├── backup.py                        # Tarball snapshots + retention pruning of storage_1/
+│   ├── adr.py                           # MADR 4.0 listing, scaffolding, indexing & validation
+│   ├── commits.py                       # Conventional Commits v1.0.0 message validator
 │   └── steam.py                         # SteamCMD orchestration + desktop Steam session guard
 ├── scripts/
 │   ├── bootstrap-cachyos.sh             # Packages, SteamCMD tarball, ufw tailscale0 rules, systemd
 │   ├── steamcmd-fetch.sh                # AppID 223350 and batch Workshop 221100 wrapper
 │   └── start-server.sh                  # Pre-flight validation + exec ./DayZServer
 ├── systemd/
-│   ├── dayz-server.service              # systemd --user unit (CCD1 AllowedCPUs, 12G/16G RAM, SIGINT)
-│   ├── dayz-backup.service              # Oneshot backup unit
+│   ├── dayz-server.service              # systemd --user unit (AllowedCPUs=8-11, Nice=0, 12G/16G RAM, SIGINT)
+│   ├── dayz-backup.service              # Oneshot backup unit (--if-running)
 │   └── dayz-backup.timer                # Periodic persistence backup timer
 ├── docs/
+│   ├── decisions/                       # MADR 4.0 architectural decision records (0000–0004, template, index)
+│   │   ├── README.md
+│   │   ├── adr-template.md
+│   │   ├── 0000-use-madr.md
+│   │   ├── 0001-co-host-on-cachyos-with-ccd1-pinning.md
+│   │   ├── 0002-tailscale-node-sharing-for-remote-access.md
+│   │   ├── 0003-terjemods-day-zero-persistence-commitment.md
+│   │   └── 0004-stdlib-dayzctl-and-immutable-workshop-staging.md
 │   └── friend-setup-windows.md          # Shareable Windows Tailscale + DayZ Direct Connect guide
+├── .githooks/
+│   └── commit-msg                       # Validates commit messages via dayzctl check-commit
 ├── .gitignore
 └── README.md
 ```
@@ -238,6 +262,7 @@ dayz-server-ops/
 [server]
 hostname = "Jupiter Hardcore PvE (TerjeMods)"
 mission = "dayzOffline.chernarusplus"
+vanilla_mode = false              # Set true during Phase 2 vanilla smoke test; false for Phase 3 TerjeMods
 port = 2302
 steam_query_port = 27016
 max_players = 20
@@ -247,6 +272,8 @@ cpu_count = 4
 limit_fps = 100
 
 [hardcore]
+# When enable_cfg_gameplay_file = 1, mission/overlays/cfggameplay.json takes precedence
+# for disablePersonalLight and lightingConfig — keep both in sync.
 disable_3rd_person = 1
 disable_crosshair = 1
 disable_personal_light = 1
@@ -352,23 +379,28 @@ enabled = true
 
 4. **`dayzctl/renderer.py` (Templates, Launch Arguments & Friend Guide):**
    - Renders `serverDZ.cfg` (including `[hardcore]` flags) and `battleye/beserver_x64.cfg` from templates + `server.toml` + `secrets.env`.
-   - Accounts for BattlEye renaming `beserver_x64.cfg` to `beserver_x64_active_<hex>.cfg` while running: refuses to overwrite live BattlEye config if `DayZServer` is active, and cleans up stale `_active_` files during pre-start sync.
-   - Emits properly quoted server flags for `start-server.sh`, provides `dayzctl client-args [--host <ip>]`, and can render/refresh `docs/friend-setup-windows.md` with the current Tailscale IPv4, port, and Workshop collection link.
+   - Accounts for BattlEye renaming `beserver_x64.cfg` to `beserver_x64_active_<hex>.cfg` while running: refuses to overwrite live BattlEye config if `DayZServer` is active, and cleans up stale `_active_` files during pre-start sync. *(On first Linux boot, confirm your `DayZServer` build reads lowercase `beserver_x64.cfg` rather than `BEServer_x64.cfg`, and cleanly resolves `-mod=mods/@slug` subpaths.)*
+   - Emits properly quoted server flags for `start-server.sh` (respecting `vanilla_mode` / `--vanilla`), provides `dayzctl client-args [--host <ip> | --remote] [--mode proton|slug] [--vanilla]`, and renders `docs/friend-setup-windows.md` via `dayzctl render-friend-guide` using the current Tailscale IPv4, port, Workshop collection URL, and enabled `client_server` mods.
 
 5. **`dayzctl/backup.py` (Persistence Safety):**
-   - Creates timestamped `.tar.gz` archives of `mpmissions/<mission>/storage_1/` and `profiles/` (excluding `.log`/`.RPT` noise) with configurable retention (e.g., last 24 backups).
-   - Always runs a pre-update backup before `update-server` or `sync` mutates mission files.
+   - Creates timestamped `.tar.gz` archives of `mpmissions/<mission>/storage_1/` and `profiles/` (excluding `.log`/`.RPT`/`.ADM`/`.mdmp` noise) with configurable retention (e.g., last 24 backups).
+   - Uses Python stdlib `sqlite3.Connection.backup()` to snapshot live `.db` files cleanly into a temporary directory (skipping `-wal`/`-shm`/`-journal` sidecars when the base `.db` exists) so hourly backups while `DayZServer` is running never capture a torn SQLite database.
+   - Always runs a pre-update backup before `update-server` or `sync` (unless `--no-backup` or vanilla mode) mutates mission files. Scheduled `dayz-backup.service` passes `--if-running` so an idle desktop doesn't overwrite all 24 retention slots with duplicate stopped-server snapshots.
 
 ### 5.3 CLI Workflow
 ```bash
-python3 -m dayzctl validate                         # TOML schema, mod load-order/requires, XML/JSON syntax, keys
-python3 -m dayzctl update-mods                      # Guard Steam session -> batch SteamCMD 221100 fetch -> sync
-python3 -m dayzctl sync                             # Stage mods (lowercase), sync keys, render cfgs, apply overlays & TerjeSettings
-python3 -m dayzctl capture-defaults                 # Pull newly generated runtime TerjeSettings/ into Git for diffing
-python3 -m dayzctl update-server                    # Backup -> stop service -> SteamCMD 223350 -> sync -> start
-python3 -m dayzctl backup                           # Snapshot storage_1/ + profiles/ with retention pruning
-python3 -m dayzctl client-args                      # Local Proton client args (-connect=127.0.0.1)
-python3 -m dayzctl client-args --host 100.x.y.z     # Shareable client launch args for Tailscale friends
+python3 -m dayzctl validate [--runtime] [--vanilla] # TOML schema, mod load-order/requires, XML/JSON syntax, ADRs, keys
+python3 -m dayzctl adr {list|new|index}             # Manage MADR 4.0 records under docs/decisions/
+python3 -m dayzctl check-commit <file | -m "msg">   # Validate commit message (Conventional Commits v1.0.0)
+python3 -m dayzctl update-mods [--force]            # Guard Steam session -> batch SteamCMD 221100 fetch -> sync
+python3 -m dayzctl sync [--vanilla] [--no-backup]   # Backup -> stage mods (lowercase), sync keys, render cfgs, apply overlays & TerjeSettings
+python3 -m dayzctl capture-defaults                 # Pull newly generated runtime TerjeSettings/NoPvP/PermissionsFramework into Git for diffing
+python3 -m dayzctl update-server [--no-restart]     # Backup -> stop service -> SteamCMD 223350 -> sync & re-sync keys -> validate -> start
+python3 -m dayzctl backup [--if-running]            # Safe SQLite snapshot of storage_1/ + profiles/ with retention pruning
+python3 -m dayzctl client-args                      # Local Proton client args (Z:/.../221100/<id>, -connect=127.0.0.1)
+python3 -m dayzctl client-args --remote             # Proton client args targeting access.tailscale_ipv4
+python3 -m dayzctl client-args --host 100.x.y.z --mode slug
+python3 -m dayzctl render-friend-guide              # Render docs/friend-setup-windows.md from server.toml & mods.toml
 ```
 
 ---
@@ -381,17 +413,19 @@ python3 -m dayzctl client-args --host 100.x.y.z     # Shareable client launch ar
    - Install only core dependencies: `sudo pacman -S --needed glibc lib32-glibc lib32-gcc-libs curl tar git python`.
 2. **Verify 7950X3D Topology & Filesystem:**
    - Run `lscpu -e=CPU,CORE,L3` to confirm CCD1 CPU IDs (typically `8-15` physical, `24-31` SMT) before locking in `AllowedCPUs=8-11`.
-   - Run `findmnt -T ~/.local/share/dayz-server` to verify Btrfs vs. ext4. If Btrfs, set `chattr +C` (nodatacow) on `profiles/` and `storage_1/` while keeping CoW on the parent volume for `--reflink=auto` mod staging.
+   - Run `findmnt -T ~/.local/share/dayz-server` to verify Btrfs vs. ext4. If Btrfs, set `chattr +C` (nodatacow) on `profiles/` and `storage_1/` while keeping CoW on the parent volume for `--reflink=auto` mod staging. *(When wiping persistence later, remove `storage_1/*` — not the `storage_1/` directory itself — so `+C` stays set.)*
+   - Check `/sys/fs/cgroup/user.slice/user-$(id -u).slice/cgroup.controllers` for `cpuset`; `bootstrap-cachyos.sh` installs `/etc/systemd/system/user@.service.d/delegate.conf` if missing (takes effect next login/reboot), and `scripts/start-server.sh` also enforces `taskset -c 8-11` immediately.
 3. **Install Official SteamCMD Tarball:**
    - Extract `https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz` into `~/.local/share/dayz-server/steamcmd` and run `./steamcmd.sh +quit` once to self-bootstrap.
    - Verify `steamclient.so` availability: symlink `~/.local/share/dayz-server/steamcmd/linux64/steamclient.so` to `~/.steam/sdk64/steamclient.so` if `DayZServer` reports missing Steam API libraries on startup.
 4. **Configure Firewall (`ufw`) & Tailscale Node Sharing:**
-   - Scope `ufw` specifically to the Tailscale interface so DayZ ports are not exposed unnecessarily on LAN/Wi-Fi:
+   - Scope `ufw` specifically to the Tailscale interface so DayZ ports are not exposed unnecessarily on LAN/Wi-Fi, and verify `sudo ufw status` reports `Status: active` (rules do nothing while `ufw` is disabled, since `DayZServer` binds `0.0.0.0`):
      ```bash
      sudo ufw allow in on tailscale0 to any port 2302:2305 proto udp
      sudo ufw allow in on tailscale0 to any port 27016 proto udp
+     sudo ufw status
      ```
-   - In the Tailscale Admin Console, **share only Jupiter** with each friend's Tailscale account and add an ACL rule restricting shared peers to Jupiter's UDP ports `2302-2305` and `27016`.
+   - In the Tailscale Admin Console, **share only Jupiter** with each friend's Tailscale account and add an ACL/grant rule targeting `autogroup:shared` restricting shared peers to Jupiter's UDP ports `2302-2305` and `27016`.
    - Record Jupiter's Tailscale IPv4 via `tailscale ip -4` and confirm `ip link show tailscale0` shows `mtu 1280`.
 
 ### Phase 2: Repository & Vanilla Network Smoke Test
@@ -399,7 +433,9 @@ python3 -m dayzctl client-args --host 100.x.y.z     # Shareable client launch ar
 2. Implement `scripts/steamcmd-fetch.sh` and `dayzctl/steam.py` (with the desktop Steam session guard and batched `+runscript` support), then run the initial install of AppID `223350` while the desktop Steam client is closed.
 3. Implement `dayzctl/config.py`, `dayzctl/renderer.py`, and `scripts/start-server.sh` (using `exec ./DayZServer ...` so `systemd` signals reach the server process directly).
 4. **Vanilla Milestone (Local + Remote Friend):**
-   - Run `dayzctl sync`, boot the vanilla server, confirm `Loaded local 'steamclient.so' OK` and BattlEye initialization in logs.
+   - Set `vanilla_mode = true` in `config/server.toml` (so `validate --runtime`, `sync`, and `start-server.sh` skip mods and Terje CE overlays during smoke testing).
+   - Run `python3 -m dayzctl update-server --no-restart` first while desktop Steam is closed — this installs AppID `223350` using CLI `+login` and caches your Steam Guard token before Phase 3's `+runscript` Workshop fetch (alternatively run `./steamcmd.sh +login <user> +quit` once interactively).
+   - Run `python3 -m dayzctl sync`, boot the vanilla server, confirm `Loaded local 'steamclient.so' OK`, BattlEye initialization (verify lowercase `beserver_x64.cfg` is read cleanly), and diff the stock `mpmissions/dayzOffline.chernarusplus/cfggameplay.json` and `cfgeconomycore.xml` against `mission/overlays/`.
    - Connect locally from your Proton DayZ client (`127.0.0.1:2302`).
    - Have one remote friend connect via Tailscale IPv4 (`100.x.y.z:2302`), confirm `tailscale status` shows a `direct` peer connection, and verify BattlEye stays connected for 5+ minutes with no drops.
 
@@ -409,12 +445,12 @@ python3 -m dayzctl client-args --host 100.x.y.z     # Shareable client launch ar
    - The official TerjeMods Workshop IDs are verified from `TerjeBruoygard/TerjeMods/WIKI/en/Install/README.md`. Before first boot, confirm whether `@nopvp` (`3716852438`) loads as `server_only` (`-serverMod`) or `client_server` (`-mod`) on its Workshop page.
    - Create a single **Steam Workshop Collection** containing all `client_server` mods (`CF`, `COT`, `Terje-Core`, `Terje-CompatibilityCOT`, `Terje-Medicine`, `Terje-Skills`, `Terje-Radiation`, `Terje-StartScreen`) for one-click friend onboarding and record its URL in `config/server.toml`.
 3. **Clean Persistence Wipe & First TerjeMods Boot:**
-   - Stop the server and wipe the vanilla test `storage_1/` directory so `TerjeCore` initializes a clean `players.db`.
-   - Close desktop Steam briefly, run `python3 -m dayzctl update-mods`, start the server once so TerjeMods, COT, and `NoPvP` generate baseline `runtime/profiles/` files (`TerjeSettings/`, `PermissionsFramework/`, `NoPvP/NoPvPConfig.json`), then stop and run `python3 -m dayzctl capture-defaults` to commit the clean defaults to Git.
+   - Stop the server, set `vanilla_mode = false` in `config/server.toml`, and wipe the **contents** of `storage_1/` (`rm -rf .../storage_1/*`, preserving the directory so Btrfs `chattr +C` remains intact) so `TerjeCore` initializes a clean `players.db`.
+   - Ensure your Steam Guard login token is already cached from Phase 2's `update-server` (or one interactive `./steamcmd.sh +login <user> +quit`), close desktop Steam briefly, run `python3 -m dayzctl update-mods`, start the server once so TerjeMods, COT, and `NoPvP` generate baseline `runtime/profiles/` files (`TerjeSettings/`, `PermissionsFramework/`, `NoPvP/NoPvPConfig.json`), verify `-mod=mods/@slug` loads cleanly on Linux, then stop and run `python3 -m dayzctl capture-defaults` to commit the clean defaults to Git.
 4. **Apply IntenZ-Style Hardcore PvE Tuning (Chernarus):**
    - Tune `mission/profiles/TerjeSettings/` (`Core.cfg`, `Skills.cfg`, `Medicine.cfg`, `Radiation.cfg`, `StartScreen.cfg` with `OnActiveGodMode = false` and `SoulsEnabled = false`, and `ScriptableAreasSpawner.xml` for Chernarus radiation zones) referencing `WIKI/en/` in `TerjeBruoygard/TerjeMods`.
-   - Configure `mission/profiles/NoPvP/NoPvPConfig.json` (enable map-wide PvP damage blocking) and add your Steam64 ID under `mission/profiles/PermissionsFramework/` for COT admin access.
-   - The 7 upstream Terje CE XML overlays are already imported in `mission/overlays/custom/types_terje_*.xml` and registered in `cfgeconomycore.xml`; add scarce food/loot tweaks, `cfggameplay.json`, and `cfgweather.xml` overrides as desired, then run `python3 -m dayzctl sync`.
+   - Configure `mission/profiles/NoPvP/NoPvPConfig.json` (enable map-wide PvP damage blocking) and manually add your Steam64 ID under `mission/profiles/PermissionsFramework/` for COT admin access (using `COT_ADMIN_STEAM64_IDS` in `secrets.env` as reference only — `dayzctl` does not auto-write it).
+   - The 7 upstream Terje CE XML overlays are already imported in `mission/overlays/custom/types_terje_*.xml` and registered in `cfgeconomycore.xml`; add scarce food/loot tweaks, `cfggameplay.json` (keeping `disablePersonalLight`/`lightingConfig` synced with `config/server.toml`), and optional `cfgweather.xml` overrides as desired, then run `python3 -m dayzctl sync`.
 5. **Hardcore PvE Milestone:**
    - Test both local (`127.0.0.1`) and remote friend (`100.x.y.z`) modded joins using `dayzctl client-args`.
    - Verify TerjeSkills UI, TerjeMedicine conditions/items spawning in loot tables, 1PP/no-crosshair/dark nights, and PvE friendly-fire behavior without breaking infected damage or medical states.
@@ -423,18 +459,19 @@ python3 -m dayzctl client-args --host 100.x.y.z     # Shareable client launch ar
      1. Install Tailscale for Windows (`https://tailscale.com/download/windows`), sign in with a free account, and accept Jupiter's **Node Share** invite link (noting that only traffic to Jupiter's `100.x.y.z` IP routes through Tailscale—not their general internet traffic).
      2. Confirm **Jupiter** appears in the Tailscale system tray under **Network Devices** and note its IPv4 address (`100.x.y.z`).
      3. Subscribe to all TerjeMods + PvE client mods via your **Steam Workshop Collection** link and wait for Steam downloads to finish.
-     4. Open Steam → official **DayZ Launcher** → enable mods in **Mods** (save preset) → **Servers** → **Direct Connect** (`100.x.y.z`, port `2302`) → **Connect** (or paste `dayzctl client-args --host 100.x.y.z` into Steam Launch Options).
+     4. Open Steam → official **DayZ Launcher** → enable mods in **Mods** (save preset) → **Servers** → **Direct Connect** (`100.x.y.z`, port `2302`) → **Connect** (recommended; bare `-mod=` launch options on Windows require matching `!Workshop/@<Exact Workshop Title>` names rather than lowercase server slugs).
      5. Include Windows troubleshooting: allowing `DayZ_x64.exe` and BattlEye (`BEService`) in Windows Defender Firewall, confirming IPv4 (not IPv6), and checking `tailscale ping 100.x.y.z` for a `direct` peer connection rather than `DERP` relay.
 
 ### Phase 4: `systemd --user` Lifecycle, 7950X3D Pinning & Backups
 1. Install `systemd/dayz-server.service` into `~/.config/systemd/user/` with:
-   - `ExecStartPre=/usr/bin/python3 -m dayzctl validate`
-   - `ExecStart=<repo>/scripts/start-server.sh`
+   - `After=network-online.target` (do not reference system unit `tailscaled.service` from a `--user` unit).
+   - `ExecStartPre=/usr/bin/python3 -m dayzctl validate --runtime`
+   - `ExecStart=<repo>/scripts/start-server.sh` (which also wraps `./DayZServer` in `taskset -c 8-11` for immediate CPU pinning).
    - `KillSignal=SIGINT` and `TimeoutStopSec=60` (ensures clean persistence flush on stop/reboot).
    - `Restart=on-failure` and `RestartSec=15`.
-   - **7950X3D + 64 GB tuning:** `AllowedCPUs=8-11`, `MemoryHigh=12G`, `MemoryMax=16G`, `Nice=5`.
+   - **7950X3D + 64 GB tuning:** `AllowedCPUs=8-11` (requires `user@.service` `cpuset` delegation), `MemoryHigh=12G`, `MemoryMax=16G`, `Nice=0`.
    - Disabled at boot by default (`systemctl --user start dayz-server` on demand when hosting).
-2. Implement `dayzctl/backup.py` and configure `dayz-backup.timer` (e.g., hourly while running, plus pre-update snapshots).
+2. Implement `dayzctl/backup.py` (with `sqlite3.Connection.backup()` live DB snapshots) and configure `dayz-backup.timer` (hourly with `--if-running` in `dayz-backup.service`, plus pre-update/pre-sync snapshots).
 3. Verify clean start, stop, crash-recovery, and persistence restore from a backup archive.
 
 ---
