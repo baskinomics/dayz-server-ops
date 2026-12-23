@@ -4,7 +4,7 @@ Version-controlled, minimal-dependency configuration management for a **hardcore
 
 Designed for co-hosting on **Jupiter** (CachyOS, AMD Ryzen 9 7950X3D, 64 GB DDR5, Tailscale Node Sharing), using only Python 3.11+ stdlib (`dayzctl`), Bash, `git`, `systemd --user`, and Valve's SteamCMD tarball.
 
-See [docs/implementation-plan.md](docs/implementation-plan.md) for the full architecture, hardware tuning, Tailscale networking design, and phased rollout checklist, and [docs/decisions/README.md](docs/decisions/README.md) for **MADR 4.0** architectural decision records.
+See [docs/implementation-plan.md](docs/implementation-plan.md) for the full architecture, hardware tuning, Tailscale networking design, and phased rollout checklist, [docs/progress.md](docs/progress.md) for live rollout tracking, and [docs/decisions/README.md](docs/decisions/README.md) for **MADR 4.0** architectural decision records.
 
 ## Architecture Highlights
 
@@ -36,6 +36,7 @@ python3 -m dayzctl adr list                                 # List MADR 4.0 reco
 python3 -m dayzctl adr new "Short decision title"           # Scaffold next numbered ADR and refresh index
 python3 -m dayzctl adr index                                # Rebuild docs/decisions/README.md index table
 python3 -m dayzctl check-commit <file | -m "msg">           # Validate Conventional Commits v1.0.0 message
+python3 -m dayzctl status                                   # Show live host readiness and Phase 1-4 status
 python3 -m dayzctl update-mods [--force]                    # Guard desktop Steam -> batch SteamCMD 221100 -> sync
 python3 -m dayzctl update-server [--force] [--no-restart]   # Backup -> stop -> SteamCMD 223350 -> sync & keys -> validate -> start
 python3 -m dayzctl sync [--vanilla] [--skip-mods] [--no-backup] [--force]
@@ -55,7 +56,7 @@ python3 -m dayzctl render-friend-guide                      # Render docs/friend
    ```bash
    ./scripts/bootstrap-cachyos.sh
    ```
-   Installs core packages, checks 7950X3D topology (`lscpu -e=CPU,CORE,L3`) and filesystem type, installs SteamCMD tarball into `~/.local/share/dayz-server/steamcmd`, sets up `ufw` rules scoped to `tailscale0`, creates `secrets.env` (`chmod 600`), and installs `systemd --user` units.
+   Installs core packages, checks 7950X3D topology (`lscpu -e=CPU,CORE,CACHE`) and filesystem type, installs SteamCMD tarball into `~/.local/share/dayz-server/steamcmd`, sets up `ufw` rules scoped to `tailscale0`, creates `secrets.env` (`chmod 600`), and installs `systemd --user` units.
 2. **Edit secrets & config:**
    - Fill in `~/.local/share/dayz-server/secrets.env` (Steam username, admin/RCon passwords; `COT_ADMIN_STEAM64_IDS` is reference-only — COT roles are edited in `mission/profiles/PermissionsFramework/` after `capture-defaults`).
    - Update `tailscale_ipv4` and `workshop_collection_url` in `config/server.toml`, then run `python3 -m dayzctl render-friend-guide`.

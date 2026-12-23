@@ -2,7 +2,7 @@
 
 This guide walks Windows players through connecting to our private **Chernarus Hardcore PvE (TerjeMods)** DayZ server via **Tailscale Node Sharing** — no port forwarding or public server browser required.
 
-> **Privacy note:** Accepting the Tailscale Node Share only routes traffic destined for Jupiter's single `100.x.y.z` address. Your normal internet, Discord, and other games are completely unaffected.
+> **Privacy note:** Accepting the Tailscale Node Share only routes traffic destined for Jupiter's single `100.122.119.29` address. Your normal internet, Discord, and other games are completely unaffected.
 
 ---
 
@@ -11,7 +11,7 @@ This guide walks Windows players through connecting to our private **Chernarus H
 1. Download and install Tailscale for Windows: <https://tailscale.com/download/windows>
 2. Sign in using a free account (Google, Microsoft, GitHub, etc.).
 3. Open the **Node Share invite link** I sent you and accept the share for **Jupiter**.
-4. Right-click the Tailscale icon in your Windows system tray → **Network Devices** → confirm **Jupiter** appears and note its IPv4 address (`100.x.y.z`).
+4. Right-click the Tailscale icon in your Windows system tray → **Network Devices** → confirm **Jupiter** appears and note its IPv4 address (`100.122.119.29`).
 
 ---
 
@@ -42,7 +42,7 @@ Mods included in the collection (8):
 2. Go to the **Mods** tab and enable all 8 mods listed above (save them as a preset, e.g., `Jupiter Terje PvE`).
 3. Go to the **Servers** tab → click **Direct Connect**.
 4. Enter:
-   - **IP:** `100.x.y.z`
+   - **IP:** `100.122.119.29`
    - **Port:** `2302`
 5. Click **Connect**.
 
@@ -50,7 +50,7 @@ Mods included in the collection (8):
 Bare `-mod=` launch options on Windows do **not** resolve lowercase server slugs like `@terje-core` automatically — they require matching `!Workshop/@<Exact Workshop Title>` folder names (or custom symlinks). Prefer **Option A** above unless you have already mapped the exact `!Workshop/` folder names.
 
 If you have matching `@` folder names, connect with:
-`-connect=100.x.y.z -port=2302` alongside your `-mod=!Workshop/@...` list.
+`-connect=100.122.119.29 -port=2302` alongside your `-mod=!Workshop/@...` list.
 
 ---
 
@@ -64,13 +64,13 @@ If you have matching `@` folder names, connect with:
 
 - **"Connecting failed" / Timeout:**
   - Confirm Tailscale is **Connected** in the system tray and **Jupiter** shows as online.
-  - Double-check you typed the **IPv4** address (`100.x.y.z`), **not** an IPv6 address.
+  - Double-check you typed the **IPv4** address (`100.122.119.29`), **not** an IPv6 address.
   - Confirm the server is currently running on Jupiter.
 - **BattlEye kick / "Client Not Responding":**
   - Allow `DayZ_x64.exe` and `BEService` through **Windows Defender Firewall** (both Private and Public networks).
   - Test direct peer-to-peer connectivity from PowerShell/Command Prompt:
     ```powershell
-    tailscale ping 100.x.y.z
+    tailscale ping 100.122.119.29
     ```
     You want to see `via <ip>:<port>` (direct), not `via DERP(...)` (relay). Let me know if it stays stuck on `DERP` so we can check NAT/UDP routing.
 - **Signature / Mod mismatch kick:**

@@ -19,7 +19,7 @@ This plan outlines a version-controlled, minimal-dependency **hardcore PvE survi
 
 | Component | Jupiter Spec | Co-Hosting Tuning |
 | :--- | :--- | :--- |
-| **CPU** | AMD Ryzen 9 7950X3D (16C / 32T, dual-CCD) | **Pin `DayZServer` exclusively to CCD1 (Frequency CCD, up to 5.7 GHz boost)** via `AllowedCPUs=8-11` (4 dedicated physical cores, avoiding SMT sibling contention) with `-cpuCount=4` and `-limitFPS=100`. Keep **CCD0 (3D V-Cache, 96 MB L3)** completely free for the DayZ Proton client, and leave remaining CCD1 cores (`12-15`, `28-31`) for CachyOS/background apps. *(Verify exact L3 topology on CachyOS with `lscpu -e=CPU,CORE,L3`.)* |
+| **CPU** | AMD Ryzen 9 7950X3D (16C / 32T, dual-CCD) | **Pin `DayZServer` exclusively to CCD1 (Frequency CCD, up to 5.7 GHz boost)** via `AllowedCPUs=8-11` (4 dedicated physical cores, avoiding SMT sibling contention) with `-cpuCount=4` and `-limitFPS=100`. Keep **CCD0 (3D V-Cache, 96 MB L3)** completely free for the DayZ Proton client, and leave remaining CCD1 cores (`12-15`, `28-31`) for CachyOS/background apps. *(Verify exact L3 topology on CachyOS with `lscpu -e=CPU,CORE,CACHE`.)* |
 | **Memory** | 64 GB DDR5-5800 CL30 | Massive headroom: even a heavily modded TerjeMods server + client + desktop stays well under 32 GB, leaving ~30 GB for Linux page cache (fast `.pbo` reads). Set leak-guardrail cgroup limits: `MemoryHigh=12G`, `MemoryMax=16G`. |
 | **Storage** | 2× 2 TB Samsung 990 Pro PCIe 4.0 NVMe | Zero I/O bottleneck for `storage_1/` persistence, backups, or Workshop syncs. Separate SteamCMD Workshop storage (~20–60 GB for large modpacks) is negligible on a 2 TB drive. |
 | **GPU** | RTX 4090 (24 GB) | Zero contention (`DayZServer` is headless). |
@@ -412,7 +412,7 @@ python3 -m dayzctl render-friend-guide              # Render docs/friend-setup-w
    - Ensure `[multilib]` is enabled in `/etc/pacman.conf` (enabled by default on CachyOS).
    - Install only core dependencies: `sudo pacman -S --needed glibc lib32-glibc lib32-gcc-libs curl tar git python`.
 2. **Verify 7950X3D Topology & Filesystem:**
-   - Run `lscpu -e=CPU,CORE,L3` to confirm CCD1 CPU IDs (typically `8-15` physical, `24-31` SMT) before locking in `AllowedCPUs=8-11`.
+   - Run `lscpu -e=CPU,CORE,CACHE` to confirm CCD1 CPU IDs (typically `8-15` physical, `24-31` SMT) before locking in `AllowedCPUs=8-11`.
    - Run `findmnt -T ~/.local/share/dayz-server` to verify Btrfs vs. ext4. If Btrfs, set `chattr +C` (nodatacow) on `profiles/` and `storage_1/` while keeping CoW on the parent volume for `--reflink=auto` mod staging. *(When wiping persistence later, remove `storage_1/*` — not the `storage_1/` directory itself — so `+C` stays set.)*
    - Check `/sys/fs/cgroup/user.slice/user-$(id -u).slice/cgroup.controllers` for `cpuset`; `bootstrap-cachyos.sh` installs `/etc/systemd/system/user@.service.d/delegate.conf` if missing (takes effect next login/reboot), and `scripts/start-server.sh` also enforces `taskset -c 8-11` immediately.
 3. **Install Official SteamCMD Tarball:**

@@ -45,7 +45,7 @@ stage_mode = "reflink"
 workshop_collection_url = "https://steamcommunity.com/sharedfiles/filedetails/?id=REPLACE_WITH_COLLECTION_ID"
 
 [access]
-tailscale_ipv4 = "100.x.y.z"
+tailscale_ipv4 = "100.122.119.29"
 
 [backup]
 retention_count = 24
