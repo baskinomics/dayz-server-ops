@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Joining Jupiter Hardcore PvE — Windows Setup Guide</title>
+<style>
+  :root {
+    --bg-light: #f4f5f0;
+    --surface-light: #ffffff;
+    --surface-2-light: #eaede5;
+    --border-light: #c8d0c1;
+    --text-light: #1a211d;
+    --muted-light: #4e5b52;
+    --olive-light: #4f7036;
+    --olive-bg-light: #e7f0de;
+    --amber-light: #9e6700;
+    --amber-bg-light: #fdf2d9;
+    --danger-light: #a62c24;
+    --danger-bg-light: #fde8e6;
+
+    --bg-dark: #111618;
+    --surface-dark: #1a2226;
+    --surface-2-dark: #222d32;
+    --border-dark: #33434a;
+    --text-dark: #eef1eb;
+    --muted-dark: #a6b4aa;
+    --olive-dark: #8ab865;
+    --olive-bg-dark: #1f2e1b;
+    --amber-dark: #e6b249;
+    --amber-bg-dark: #332714;
+    --danger-dark: #ef746c;
+    --danger-bg-dark: #371c1b;
+
+    --bg: var(--bg-light);
+    --surface: var(--surface-light);
+    --surface-2: var(--surface-2-light);
+    --border: var(--border-light);
+    --text: var(--text-light);
+    --muted: var(--muted-light);
+    --olive: var(--olive-light);
+    --olive-bg: var(--olive-bg-light);
+    --amber: var(--amber-light);
+    --amber-bg: var(--amber-bg-light);
+    --danger: var(--danger-light);
+    --danger-bg: var(--danger-bg-light);
+
+    color-scheme: light dark;
+    accent-color: var(--olive);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface-2: var(--surface-2-dark);
+      --border: var(--border-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --olive: var(--olive-dark);
+      --olive-bg: var(--olive-bg-dark);
+      --amber: var(--amber-dark);
+      --amber-bg: var(--amber-bg-dark);
+      --danger: var(--danger-dark);
+      --danger-bg: var(--danger-bg-dark);
+    }
+  }
+
+  @supports (color: light-dark(white, black)) {
+    :root {
+      --bg: light-dark(var(--bg-light), var(--bg-dark));
+      --surface: light-dark(var(--surface-light), var(--surface-dark));
+      --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
+      --border: light-dark(var(--border-light), var(--border-dark));
+      --text: light-dark(var(--text-light), var(--text-dark));
+      --muted: light-dark(var(--muted-light), var(--muted-dark));
+      --olive: light-dark(var(--olive-light), var(--olive-dark));
+      --olive-bg: light-dark(var(--olive-bg-light), var(--olive-bg-dark));
+      --amber: light-dark(var(--amber-light), var(--amber-dark));
+      --amber-bg: light-dark(var(--amber-bg-light), var(--amber-bg-dark));
+      --danger: light-dark(var(--danger-light), var(--danger-dark));
+      --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scrollbar-color: var(--border) var(--bg);
+  }
+
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--olive) 10%, transparent), transparent 42%),
+      radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--amber) 9%, transparent), transparent 36%);
+    color: var(--text);
+    line-height: 1.55;
+  }
+
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 3.5rem;
+  }
+
+  code, .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 0.92em;
+  }
+
+  a {
+    color: var(--olive);
+    text-underline-offset: 2px;
+  }
+
+  :is(a, button, summary):focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  /* Hero */
+  .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .eyebrow-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .badge.olive {
+    background: var(--olive-bg);
+    border-color: color-mix(in srgb, var(--olive) 45%, transparent);
+    color: var(--olive);
+  }
+
+  .badge.amber {
+    background: var(--amber-bg);
+    border-color: color-mix(in srgb, var(--amber) 45%, transparent);
+    color: var(--amber);
+  }
+
+  h1 {
+    margin: 0 0 0.45rem;
+    font-size: clamp(1.65rem, 3.6vw, 2.3rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    margin: 0 0 1.25rem;
+    color: var(--muted);
+    max-width: 68ch;
+  }
+
+  .conn-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .conn-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.65rem 0.9rem;
+  }
+
+  .conn-label {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .conn-val {
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+
+  .copy-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 0.38rem 0.7rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .copy-btn:hover {
+    border-color: var(--olive);
+    color: var(--olive);
+  }
+
+  /* Privacy diagram */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.35rem 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .privacy-card {
+    border-color: color-mix(in srgb, var(--olive) 45%, var(--border));
+  }
+
+  .privacy-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    color: var(--olive);
+  }
+
+  .privacy-copy {
+    margin: 0 0 0.9rem;
+    color: var(--muted);
+    font-size: 0.94rem;
+  }
+
+  .privacy-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* Steps */
+  .steps {
+    display: grid;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .step-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.45rem 1.5rem;
+  }
+
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .step-num {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: var(--olive-bg);
+    border: 1px solid color-mix(in srgb, var(--olive) 45%, transparent);
+    color: var(--olive);
+    font-weight: 800;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+  }
+
+  .step-header h2 {
+    margin: 0;
+    font-size: 1.22rem;
+    line-height: 1.25;
+  }
+
+  .step-list {
+    margin: 0 0 1rem;
+    padding-left: 1.3rem;
+  }
+
+  .step-list li {
+    margin-bottom: 0.45rem;
+  }
+
+  .cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--olive);
+    color: var(--bg);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.92rem;
+    padding: 0.55rem 1rem;
+    border-radius: 10px;
+  }
+
+  .cta-pending {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--amber-bg);
+    border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+    color: var(--amber);
+    font-weight: 600;
+    font-size: 0.9rem;
+    padding: 0.5rem 0.9rem;
+    border-radius: 10px;
+  }
+
+  .mod-grid {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.55rem;
+  }
+
+  .mod-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.88rem;
+  }
+
+  .mod-order {
+    width: 1.45rem;
+    height: 1.45rem;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.75rem;
+    flex-shrink: 0;
+  }
+
+  .mod-name {
+    font-weight: 600;
+    display: block;
+    line-height: 1.2;
+  }
+
+  .mod-id {
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
+
+  /* Launcher Mockup */
+  .launcher-mock {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-top: 0.9rem;
+  }
+
+  .launcher-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.55rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 60%, var(--surface-2));
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .launcher-tabs {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .tab {
+    padding: 0.22rem 0.6rem;
+    border-radius: 6px;
+    color: var(--muted);
+  }
+
+  .tab.active {
+    background: var(--olive-bg);
+    color: var(--olive);
+    border: 1px solid color-mix(in srgb, var(--olive) 40%, transparent);
+  }
+
+  .launcher-body {
+    padding: 0.95rem 1rem;
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .field-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .fake-check {
+    display: inline-grid;
+    place-items: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 4px;
+    background: var(--olive);
+    color: var(--bg);
+    font-size: 0.75rem;
+    font-weight: 900;
+  }
+
+  .field-name {
+    min-width: 120px;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .field-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 0.35rem 0.7rem;
+    font-weight: 600;
+    min-width: 190px;
+  }
+
+  .play-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--danger);
+    color: #fff;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    font-size: 0.8rem;
+    padding: 0.35rem 0.95rem;
+    border-radius: 7px;
+  }
+
+  .dzsa-note {
+    margin: 0 0 0.9rem;
+    padding: 0.7rem 0.95rem;
+    border-radius: 10px;
+    background: var(--amber-bg);
+    border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+
+  .dzsa-note strong {
+    color: var(--amber);
+  }
+
+  .warning-callout {
+    margin-top: 0.9rem;
+    padding: 0.75rem 0.95rem;
+    border-radius: 10px;
+    background: var(--danger-bg);
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+    color: var(--danger);
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  /* Rules */
+  .rules-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.65rem;
+  }
+
+  .rule-item {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.65rem 0.85rem;
+  }
+
+  .rule-item strong {
+    display: block;
+    font-size: 0.9rem;
+  }
+
+  .rule-item span {
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+
+  /* Accordion (accessible native <details>) */
+  .accordion h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.15rem;
+  }
+
+  .accordion details {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 0.55rem;
+    overflow: hidden;
+  }
+
+  .accordion details:last-child {
+    margin-bottom: 0;
+  }
+
+  .accordion summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.75rem 0.95rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  .accordion summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .accordion summary::before {
+    content: "";
+    inline-size: 0.55rem;
+    block-size: 0.55rem;
+    flex-shrink: 0;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    margin-right: 0.15rem;
+  }
+
+  .accordion details[open] > summary::before {
+    transform: rotate(45deg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .accordion summary::before {
+      transition: transform 0.18s ease;
+    }
+
+    .accordion details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+      transition: block-size, content-visibility, display;
+      transition-duration: 0.22s;
+      transition-timing-function: ease-in-out;
+      transition-behavior: allow-discrete;
+    }
+
+    .accordion details:not([open])::details-content {
+      block-size: 0;
+    }
+  }
+
+  .accordion .detail-body {
+    padding: 0 0.95rem 0.9rem 2.1rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  .accordion .detail-body ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.15rem;
+  }
+
+  .cmd-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5rem 0.7rem;
+    margin: 0.5rem 0;
+    color: var(--text);
+  }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.82rem;
+    margin-top: 1.5rem;
+  }
+
+  @media print {
+    body {
+      background: #fff;
+      color: #111;
+    }
+    .copy-btn {
+      display: none;
+    }
+    .hero, .card, .step-card {
+      break-inside: avoid;
+    }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="eyebrow-row">
+      <span class="badge olive">Chernarus</span>
+      <span class="badge amber">Hardcore PvE</span>
+      <span class="badge">TerjeMods</span>
+      <span class="badge">Windows Guide</span>
+    </div>
+    <h1>Joining Jupiter Hardcore PvE</h1>
+    <p class="subtitle">
+      Connect to our private DayZ server over encrypted <strong>Tailscale Node Sharing</strong> — no port forwarding or public server browser required.
+    </p>
+    <div class="conn-strip">
+      <div class="conn-box">
+        <div>
+          <span class="conn-label">Server Address (Tailscale IPv4)</span>
+          <span class="conn-val mono">100.122.119.29</span>
+        </div>
+        <button class="copy-btn" type="button" data-copy="100.122.119.29">Copy</button>
+      </div>
+      <div class="conn-box">
+        <div>
+          <span class="conn-label">Game Port</span>
+          <span class="conn-val mono">2302</span>
+        </div>
+        <button class="copy-btn" type="button" data-copy="2302">Copy</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="card privacy-card" aria-labelledby="privacy-heading">
+    <h2 id="privacy-heading" class="privacy-title">Privacy Note: Split Routing</h2>
+    <p class="privacy-copy">
+      Accepting the Tailscale Node Share routes <strong>only</strong> DayZ traffic destined for Jupiter's single <code>100.122.119.29</code> address. Your browser, Discord, and other games continue using your normal internet untouched.
+    </p>
+    <svg class="privacy-svg" viewBox="0 0 820 138" role="img" aria-label="Split routing diagram showing DayZ traffic entering the encrypted Tailscale tunnel to Jupiter while Discord and browser traffic go directly to the normal internet.">
+      <defs>
+        <marker id="arr-olive" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--olive)"/>
+        </marker>
+        <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--muted)"/>
+        </marker>
+      </defs>
+      <rect x="10" y="34" width="185" height="70" rx="12" style="fill: var(--surface-2); stroke: var(--border); stroke-width: 1.5"/>
+      <text x="102" y="64" text-anchor="middle" style="fill: var(--text); font-size: 14px; font-weight: 700;">Your Windows PC</text>
+      <text x="102" y="84" text-anchor="middle" style="fill: var(--muted); font-size: 11.5px;">DayZ + Tailscale Client</text>
+
+      <path d="M 195 54 L 545 36" fill="none" style="stroke: var(--olive); stroke-width: 2.5" marker-end="url(#arr-olive)"/>
+      <rect x="262" y="12" width="218" height="24" rx="12" style="fill: var(--olive-bg); stroke: var(--olive); stroke-width: 1"/>
+      <text x="371" y="28" text-anchor="middle" style="fill: var(--olive); font-size: 11px; font-weight: 700;">Encrypted Tailscale · UDP 2302–2305, 27016</text>
+
+      <rect x="556" y="10" width="254" height="52" rx="12" style="fill: var(--olive-bg); stroke: var(--olive); stroke-width: 1.5"/>
+      <text x="683" y="33" text-anchor="middle" style="fill: var(--olive); font-size: 13.5px; font-weight: 700;">Jupiter DayZ Server</text>
+      <text x="683" y="50" text-anchor="middle" style="fill: var(--text); font-size: 11.5px; font-family: ui-monospace, monospace;">100.122.119.29:2302</text>
+
+      <path d="M 195 84 L 545 102" fill="none" style="stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 5" marker-end="url(#arr-muted)"/>
+      <rect x="275" y="100" width="192" height="24" rx="12" style="fill: var(--surface-2); stroke: var(--border); stroke-width: 1"/>
+      <text x="371" y="116" text-anchor="middle" style="fill: var(--muted); font-size: 11px; font-weight: 600;">Normal ISP · Untouched</text>
+
+      <rect x="556" y="76" width="254" height="52" rx="12" style="fill: var(--surface-2); stroke: var(--border); stroke-width: 1.5"/>
+      <text x="683" y="99" text-anchor="middle" style="fill: var(--text); font-size: 13px; font-weight: 700;">Everything Else</text>
+      <text x="683" y="116" text-anchor="middle" style="fill: var(--muted); font-size: 11.5px;">Discord, Browser &amp; Other Games</text>
+    </svg>
+  </section>
+
+  <div class="steps">
+    <section class="step-card" aria-labelledby="step1-heading">
+      <div class="step-header">
+        <span class="step-num">1</span>
+        <h2 id="step1-heading">Install Tailscale &amp; Accept the Invite</h2>
+      </div>
+      <ol class="step-list">
+        <li>Install <strong>Tailscale for Windows</strong> and sign in with a free account (Google, Microsoft, GitHub, etc.).</li>
+        <li>Open the <strong>Node Share invite link</strong> sent by the host and accept the share for <strong>Jupiter</strong>.</li>
+        <li>Right-click the Tailscale tray icon → <strong>Network Devices</strong> → confirm <strong>Jupiter</strong> shows IPv4 <code class="mono">100.122.119.29</code>.</li>
+      </ol>
+      <a class="cta-btn" href="https://tailscale.com/download/windows" target="_blank" rel="noopener noreferrer">Download Tailscale for Windows</a>
+    </section>
+
+    <section class="step-card" aria-labelledby="step2-heading">
+      <div class="step-header">
+        <span class="step-num">2</span>
+        <h2 id="step2-heading">Subscribe to the Steam Workshop Collection</h2>
+      </div>
+      <ol class="step-list">
+        <li>Open our Steam Workshop Collection link and click <strong>Subscribe to all</strong>.</li>
+        <li>Wait for Steam to finish downloading all <strong>8 client mods</strong> before opening DayZ.</li>
+      </ol>
+      <span class="cta-pending">Collection link pending — ask the host for the Steam Workshop Collection URL</span>
+      <ol class="mod-grid" aria-label="Included client mods in load order">
+                <li class="mod-chip"><span class="mod-order">1</span><span><span class="mod-name mono">@cf</span><span class="mod-id mono">1559212036</span></span></li>
+        <li class="mod-chip"><span class="mod-order">2</span><span><span class="mod-name mono">@community-online-tools</span><span class="mod-id mono">1564026768</span></span></li>
+        <li class="mod-chip"><span class="mod-order">3</span><span><span class="mod-name mono">@terje-core</span><span class="mod-id mono">3649957186</span></span></li>
+        <li class="mod-chip"><span class="mod-order">4</span><span><span class="mod-name mono">@terje-compatibility-cot</span><span class="mod-id mono">3649959707</span></span></li>
+        <li class="mod-chip"><span class="mod-order">5</span><span><span class="mod-name mono">@terje-medicine</span><span class="mod-id mono">3649957536</span></span></li>
+        <li class="mod-chip"><span class="mod-order">6</span><span><span class="mod-name mono">@terje-skills</span><span class="mod-id mono">3649958397</span></span></li>
+        <li class="mod-chip"><span class="mod-order">7</span><span><span class="mod-name mono">@terje-radiation</span><span class="mod-id mono">3649958757</span></span></li>
+        <li class="mod-chip"><span class="mod-order">8</span><span><span class="mod-name mono">@terje-startscreen</span><span class="mod-id mono">3649959402</span></span></li>
+      </ol>
+    </section>
+
+    <section class="step-card" aria-labelledby="step3-heading">
+      <div class="step-header">
+        <span class="step-num">3</span>
+        <h2 id="step3-heading">Connect via Official DayZ Launcher</h2>
+      </div>
+      <div class="dzsa-note">
+        <strong>Usually use DZSA Launcher?</strong> Private Tailscale servers won't appear in DZSA's public browser. Launch <strong>DayZ from Steam</strong> to use the built-in Official DayZ Launcher for Jupiter — it won't affect DZSA or your other servers.
+      </div>
+      <ol class="step-list">
+        <li>Open Steam → launch <strong>DayZ</strong> (<em>Play DayZ</em>).</li>
+        <li>In the <strong>Mods</strong> tab, enable all <strong>8 mods</strong> above and save them as a preset (e.g., <code>Jupiter Terje PvE</code>).</li>
+        <li>Open <strong>Parameters → Client</strong>, check both boxes below, and click <strong>PLAY</strong>.</li>
+      </ol>
+
+      <div class="launcher-mock" role="img" aria-label="DayZ Launcher Parameters Client tab showing Server Address checked with 100.122.119.29 and Server Port checked with 2302.">
+        <div class="launcher-bar">
+          <div class="launcher-tabs">
+            <span class="tab">Mods (8)</span>
+            <span class="tab active">Parameters → Client</span>
+            <span class="tab">Servers</span>
+          </div>
+          <span class="play-pill">PLAY</span>
+        </div>
+        <div class="launcher-body">
+          <div class="field-row">
+            <span class="fake-check" aria-hidden="true">✓</span>
+            <span class="field-name">Server Address</span>
+            <span class="field-input mono">100.122.119.29</span>
+          </div>
+          <div class="field-row">
+            <span class="fake-check" aria-hidden="true">✓</span>
+            <span class="field-name">Server Port</span>
+            <span class="field-input mono">2302</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="warning-callout">
+        Do <strong>NOT</strong> use <em>Servers → Direct Connect</em> — it goes through Steam's server browser and often fails on private Tailscale IPs.
+      </div>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="rules-heading">
+    <h2 id="rules-heading" style="margin:0 0 0.75rem; font-size:1.15rem;">Server Rules &amp; Survival Profile</h2>
+    <div class="rules-grid">
+      <div class="rule-item"><strong>Strict PvE</strong><span>No PvP, malicious body looting, or base sabotage.</span></div>
+      <div class="rule-item"><strong>1PP Hardcore</strong><span>First-person only, no crosshair, dark nights.</span></div>
+      <div class="rule-item"><strong>TerjeMedicine</strong><span>Complex injuries, surgery, diseases &amp; fatigue.</span></div>
+      <div class="rule-item"><strong>Skills &amp; Radiation</strong><span>XP progression, perks &amp; contaminated zones.</span></div>
+    </div>
+  </section>
+
+  <section class="card accordion" aria-labelledby="troubleshooting-heading">
+    <h2 id="troubleshooting-heading">Troubleshooting</h2>
+
+    <details>
+      <summary>"Connecting failed" or Timeout</summary>
+      <div class="detail-body">
+        <ul>
+          <li>Confirm Tailscale shows <strong>Connected</strong> in the system tray and <strong>Jupiter</strong> is online.</li>
+          <li>Verify you entered the <strong>IPv4</strong> address (<code>100.122.119.29</code>), not an IPv6 address.</li>
+          <li>Confirm the server is currently running on Jupiter.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>BattlEye kick or "Client Not Responding"</summary>
+      <div class="detail-body">
+        <ul>
+          <li>Allow <code>DayZ_x64.exe</code> and <code>BEService</code> through <strong>Windows Defender Firewall</strong> (Private and Public).</li>
+          <li>Test direct peer-to-peer routing in PowerShell or Command Prompt:</li>
+        </ul>
+        <div class="cmd-row">
+          <code class="mono">tailscale ping 100.122.119.29</code>
+          <button class="copy-btn" type="button" data-copy="tailscale ping 100.122.119.29">Copy</button>
+        </div>
+        <p style="margin:0.3rem 0 0;">Look for <code>via &lt;ip&gt;:&lt;port&gt;</code> (direct), not <code>via DERP(...)</code> (relay).</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Signature or Mod Mismatch Kick</summary>
+      <div class="detail-body">
+        <p style="margin:0.2rem 0 0;">In the DayZ Launcher <strong>Mods</strong> tab, right-click the affected mod → <strong>Repair</strong>, then reconnect.</p>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    Generated by <code>dayzctl render-friend-guide</code> from <code>config/server.toml</code> and <code>config/mods.toml</code>.
+  </footer>
+</main>
+<script>
+  for (const btn of document.querySelectorAll('.copy-btn')) {
+    btn.addEventListener('click', async () => {
+      const value = btn.getAttribute('data-copy') || '';
+      const original = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(value);
+        btn.textContent = 'Copied!';
+      } catch {
+        const range = document.createRange();
+        const prev = btn.parentElement.querySelector('code, .conn-val');
+        if (prev) {
+          range.selectNodeContents(prev);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        btn.textContent = 'Selected';
+      }
+      setTimeout(() => { btn.textContent = original; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

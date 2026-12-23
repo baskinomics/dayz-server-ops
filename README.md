@@ -9,7 +9,7 @@ See [docs/implementation-plan.md](docs/implementation-plan.md) for the full arch
 ## Architecture Highlights
 
 - **7950X3D CCD Isolation:** `systemd/dayz-server.service` sets `AllowedCPUs=8-11` (with `user@.service` `cpuset` delegation configured by `bootstrap-cachyos.sh`) and `scripts/start-server.sh` wraps `./DayZServer` with `taskset -c 8-11` (`-cpuCount=4`, `-limitFPS=100`, `Nice=0`), leaving CCD0 (3D V-Cache) free for the local Proton DayZ client.
-- **No Router Port-Forwarding Required:** Friends connect over encrypted **Tailscale Node Sharing** (`tailscale0`, UDP `2302:2305` and `27016`), while you connect locally via `127.0.0.1:2302`. See [docs/friend-setup-windows.md](docs/friend-setup-windows.md).
+- **No Router Port-Forwarding Required:** Friends connect over encrypted **Tailscale Node Sharing** (`tailscale0`, UDP `2302:2305` and `27016`), while you connect locally via `127.0.0.1:2302`. See [docs/friend-setup-windows.md](docs/friend-setup-windows.md), the interactive visual guide [docs/friend-setup-windows.html](docs/friend-setup-windows.html), and the quick-share infographic [docs/friend-setup-windows.png](docs/friend-setup-windows.png).
 - **Zero-Dependency `dayzctl`:** Validates mod load order & dependency graph, stages mods with reflink/hardlink + bottom-up lowercasing, syncs & prunes `.bikey` signatures (protecting `dayz.bikey`), validates XML/JSON overlays, guards against accidental desktop Steam session kicks, and takes SQLite-safe persistence backups (`sqlite3.Connection.backup()`).
 - **Upstream TerjeMods CE Overlays:** The 7 official Terje Central Economy XML files are included verbatim in `mission/overlays/custom/` and registered via `mission/overlays/cfgeconomycore.xml`.
 - **MADR 4.0 Decision Log:** Durable architectural decisions are tracked under [docs/decisions/](docs/decisions/README.md) and checked by `dayzctl validate`.
@@ -47,7 +47,7 @@ python3 -m dayzctl backup [--if-running]                    # Safe SQLite snapsh
 python3 -m dayzctl server-args [--nul] [--vanilla]          # Print DayZServer launch flags
 python3 -m dayzctl client-args [--host <ip> | --remote] [--mode proton|slug] [--vanilla]
                                                             # Print matching client launch flags (default Proton Z:/ + 127.0.0.1)
-python3 -m dayzctl render-friend-guide                      # Render docs/friend-setup-windows.md from config
+python3 -m dayzctl render-friend-guide                      # Render docs/friend-setup-windows.{md,html} from config
 ```
 
 ## Bootstrap Workflow on Jupiter (CachyOS)

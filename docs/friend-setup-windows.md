@@ -37,14 +37,15 @@ Mods included in the collection (8):
 
 ## Step 3: Connect to the Server
 
+> **Usually use DZSA Launcher?** Private Tailscale servers are not listed on `dayzsalauncher.com`, so Jupiter will not appear in DZSA Launcher. Launch **DayZ from Steam** to use the built-in Official DayZ Launcher for Jupiter — it will not interfere with DZSA or your other servers.
+
 ### Option A: Official DayZ Launcher (Recommended)
 1. Open Steam → launch **DayZ** (select *Play DayZ*).
 2. Go to the **Mods** tab and enable all 8 mods listed above (save them as a preset, e.g., `Jupiter Terje PvE`).
-3. Go to the **Servers** tab → click **Direct Connect**.
-4. Enter:
-   - **IP:** `100.122.119.29`
-   - **Port:** `2302`
-5. Click **Connect**.
+3. Go to the **Parameters** tab → **Client** section (do **not** use **Servers → Direct Connect**, which relies on Steam's server browser and often fails on private Tailscale IPs):
+   - Check **Server Address** and enter: `100.122.119.29`
+   - Check **Server Port** and enter: `2302`
+4. Click **Play** (bottom-left) to connect directly to the server with your mod preset loaded.
 
 ### Option B: Steam Launch Options (Advanced)
 Bare `-mod=` launch options on Windows do **not** resolve lowercase server slugs like `@terje-core` automatically — they require matching `!Workshop/@<Exact Workshop Title>` folder names (or custom symlinks). Prefer **Option A** above unless you have already mapped the exact `!Workshop/` folder names.
