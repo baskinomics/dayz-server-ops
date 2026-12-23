@@ -21,6 +21,7 @@ from .renderer import (
     render_friend_guide,
     render_server_cfg,
 )
+from .status import collect_status, format_status_report
 from .steam import update_mods, update_server
 
 
@@ -246,6 +247,12 @@ def _cmd_check_commit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_status(_: argparse.Namespace) -> int:
+    cfg = load_config()
+    print(format_status_report(collect_status(cfg)))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dayzctl",
@@ -321,6 +328,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_cc.add_argument("-m", "--message", default=None, help="Inline commit message string to validate.")
     p_cc.add_argument("-q", "--quiet", action="store_true", help="Suppress output when the message is valid.")
     p_cc.set_defaults(func=_cmd_check_commit)
+
+    p_stat = sub.add_parser("status", help="Show live host readiness and Phase 1-4 rollout status.")
+    p_stat.set_defaults(func=_cmd_status)
 
     return parser
 

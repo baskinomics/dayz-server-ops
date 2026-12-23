@@ -15,6 +15,7 @@ from dayzctl.__main__ import main as cli_main
 from dayzctl.adr import create_adr, list_adrs, validate_adrs
 from dayzctl.backup import create_backup
 from dayzctl.commits import validate_commit_message
+from dayzctl.status import collect_status, format_status_report
 from dayzctl.config import (
     AccessSettings,
     AppConfig,
@@ -532,6 +533,58 @@ class TestConventionalCommits(unittest.TestCase):
     def test_cli_check_commit(self) -> None:
         self.assertEqual(cli_main(["check-commit", "-m", "feat(adr): add madr support"]), 0)
         self.assertEqual(cli_main(["check-commit", "-m", "bad commit message"]), 1)
+
+
+class TestStatusReport(unittest.TestCase):
+    def test_status_fresh_vs_populated_phase1(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            fake_home = base / "home"
+            fake_home.mkdir()
+            runtime_root = base / "runtime"
+            cfg = _make_temp_config(runtime_root)
+
+            with mock.patch("dayzctl.status.Path.home", return_value=fake_home), mock.patch(
+                "dayzctl.status._run_systemctl_user", return_value=(3, "inactive")
+            ):
+                fresh = collect_status(cfg)
+                by_label = {c.label: c for c in fresh}
+                self.assertEqual(by_label["Runtime directories"].state, "TODO")
+                self.assertEqual(by_label["secrets.env configured"].state, "TODO")
+                self.assertEqual(by_label["SteamCMD & steamclient.so"].state, "TODO")
+                self.assertEqual(by_label["systemd --user units installed"].state, "TODO")
+                report = format_status_report(fresh)
+                self.assertIn("Phase 1: CachyOS Host & Tailscale Prep", report)
+                self.assertIn("Phase 4: Lifecycle & Backups", report)
+
+                # Populate Phase 1 runtime items
+                for sub in ("steamcmd", "workshop", "server", "profiles", "backups"):
+                    (runtime_root / sub).mkdir(parents=True, exist_ok=True)
+                steamcmd_sh = runtime_root / "steamcmd" / "steamcmd.sh"
+                steamcmd_sh.write_text("#!/bin/sh\n", encoding="utf-8")
+                steamcmd_sh.chmod(0o755)
+                sdk_so = fake_home / ".steam" / "sdk64" / "steamclient.so"
+                sdk_so.parent.mkdir(parents=True)
+                sdk_so.write_bytes(b"so")
+
+                secrets = runtime_root / "secrets.env"
+                secrets.write_text(
+                    'STEAM_USER="alice"\nADMIN_PASSWORD="pw1"\nRCON_PASSWORD="pw2"\n',
+                    encoding="utf-8",
+                )
+                secrets.chmod(0o600)
+
+                systemd_dir = fake_home / ".config" / "systemd" / "user"
+                systemd_dir.mkdir(parents=True)
+                for unit in ("dayz-server.service", "dayz-backup.service", "dayz-backup.timer"):
+                    (systemd_dir / unit).write_text("[Unit]\n", encoding="utf-8")
+
+                pop = {c.label: c for c in collect_status(cfg)}
+                self.assertEqual(pop["Runtime directories"].state, "PASS")
+                self.assertEqual(pop["SteamCMD & steamclient.so"].state, "PASS")
+                self.assertEqual(pop["secrets.env configured"].state, "PASS")
+                self.assertEqual(pop["systemd --user units installed"].state, "PASS")
+                self.assertEqual(pop["server.toml tailscale_ipv4"].state, "PASS")
 
 
 if __name__ == "__main__":
