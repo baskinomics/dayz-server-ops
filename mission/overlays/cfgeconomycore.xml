@@ -10,6 +10,8 @@
         <rootclass name="DZ_LightAI" act="character" reportMemoryLOD="no" />
         <rootclass name="CarScript" act="car" reportMemoryLOD="no" />
         <rootclass name="BoatScript" act="car" reportMemoryLOD="no" />
+        <rootclass name="MotorbikeScript" act="car" reportMemoryLOD="no" />
+        <rootclass name="HouseDestructible" reportMemoryLOD="no" />
     </classes>
     <defaults>
         <default name="dyn_radius" value="30" />
