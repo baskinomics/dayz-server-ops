@@ -5,4 +5,4 @@ Description=Backup DayZ Server persistence (storage_1) and profiles
 Type=oneshot
 WorkingDirectory=@@REPO_ROOT@@
 Environment=PYTHONPATH=@@REPO_ROOT@@
-ExecStart=/usr/bin/python3 -m dayzctl backup
+ExecStart=/usr/bin/python3 -m dayzctl backup --if-running

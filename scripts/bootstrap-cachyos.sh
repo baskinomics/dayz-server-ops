@@ -27,7 +27,26 @@ if command -v findmnt >/dev/null 2>&1; then
     echo "    Filesystem for $RUNTIME_ROOT: $FS_TYPE"
     if [ "$FS_TYPE" = "btrfs" ] && command -v chattr >/dev/null 2>&1; then
         echo "    Applying chattr +C (nodatacow) to profiles/ and storage_1/"
+        echo "    NOTE: When wiping persistence later, run 'rm -rf storage_1/*' (not 'rm -rf storage_1') to preserve +C."
         chattr +C "$RUNTIME_ROOT/profiles" "$RUNTIME_ROOT/server/mpmissions/$MISSION/storage_1" || true
+    fi
+fi
+
+USER_CGROUP_CONTROLLERS="/sys/fs/cgroup/user.slice/user-$(id -u).slice/cgroup.controllers"
+if [ -f "$USER_CGROUP_CONTROLLERS" ]; then
+    if grep -qw cpuset "$USER_CGROUP_CONTROLLERS"; then
+        echo "    cgroup v2 cpuset controller is delegated to user slice (AllowedCPUs=8-11 supported)."
+    else
+        echo "    cgroup v2 cpuset controller is NOT delegated to user slice."
+        if command -v sudo >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
+            echo "    Installing /etc/systemd/system/user@.service.d/delegate.conf for AllowedCPUs support..."
+            sudo mkdir -p /etc/systemd/system/user@.service.d
+            printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf >/dev/null
+            sudo systemctl daemon-reload
+            echo "    Enabled user@.service delegation (takes effect on next login/reboot; start-server.sh also enforces taskset -c 8-11 immediately)."
+        else
+            echo "    Skipping user@.service delegation; start-server.sh enforces taskset -c 8-11 directly."
+        fi
     fi
 fi
 
@@ -50,6 +69,9 @@ echo "==> [4/6] Configuring ufw rules scoped to tailscale0"
 if command -v ufw >/dev/null 2>&1; then
     sudo ufw allow in on tailscale0 to any port 2302:2305 proto udp
     sudo ufw allow in on tailscale0 to any port 27016 proto udp
+    if ! sudo ufw status | grep -q "Status: active"; then
+        echo "    WARNING: ufw is currently INACTIVE. DayZServer binds to 0.0.0.0 — enable ufw (e.g., verify SSH rules first, then 'sudo ufw enable') to keep DayZ ports off LAN/Wi-Fi."
+    fi
 else
     echo "    ufw not installed; open UDP 2302:2305 and 27016 on tailscale0 manually."
 fi
@@ -79,6 +101,11 @@ if command -v systemctl >/dev/null 2>&1; then
     echo "    Reloaded systemd --user daemon."
     echo "    Start server on demand with: systemctl --user start dayz-server"
     echo "    Enable hourly backups with:  systemctl --user enable --now dayz-backup.timer"
+fi
+
+if command -v git >/dev/null 2>&1 && [ -d "$REPO_ROOT/.githooks" ]; then
+    git -C "$REPO_ROOT" config core.hooksPath .githooks
+    echo "    Configured git core.hooksPath -> .githooks (Conventional Commits hook active)."
 fi
 
 echo "Bootstrap complete."

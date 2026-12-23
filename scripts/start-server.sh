@@ -16,4 +16,8 @@ while IFS= read -r -d '' arg; do
 done < <(PYTHONPATH="$REPO_ROOT" python3 -m dayzctl server-args --nul)
 
 cd "$SERVER_DIR"
+CPU_AFFINITY="${DAYZ_CPU_AFFINITY:-8-11}"
+if [ -n "$CPU_AFFINITY" ] && command -v taskset >/dev/null 2>&1; then
+    exec taskset -c "$CPU_AFFINITY" ./DayZServer "${ARGS[@]}"
+fi
 exec ./DayZServer "${ARGS[@]}"

@@ -1,6 +1,7 @@
 [Unit]
 Description=Jupiter DayZ Standalone Dedicated Server (Hardcore PvE / TerjeMods)
-After=network-online.target tailscaled.service
+# Note: systemd --user units cannot order directly on system units like tailscaled.service.
+After=network-online.target
 Wants=network-online.target
 
 [Service]
@@ -19,9 +20,11 @@ Restart=on-failure
 RestartSec=15
 
 # AMD Ryzen 9 7950X3D co-hosting isolation (verify with: lscpu -e=CPU,CORE,L3)
-# Pins server to 4 physical cores on CCD1 (Frequency CCD), leaving CCD0 (3D V-Cache) free for client
+# Pins server to 4 physical cores on CCD1 (Frequency CCD), leaving CCD0 (3D V-Cache) free for client.
+# AllowedCPUs requires cgroup v2 cpuset delegation for user@.service; start-server.sh also enforces taskset.
 AllowedCPUs=8-11
-Nice=5
+# Server runs on isolated CCD1 cores; avoid deprioritizing to prevent simulation tick jitter.
+Nice=0
 
 # 64 GB host leak guardrails
 MemoryHigh=12G
