@@ -5,10 +5,26 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNTIME_ROOT="${DAYZ_RUNTIME_ROOT:-$HOME/.local/share/dayz-server}"
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
 MISSION="dayzOffline.chernarusplus"
+REQUIRED_PKGS=(glibc lib32-glibc lib32-gcc-libs curl tar git python)
+
+_can_sudo() {
+    if [ "${NONINTERACTIVE:-0}" = "1" ]; then
+        sudo -n true 2>/dev/null
+    else
+        [ -t 0 ] || sudo -n true 2>/dev/null
+    fi
+}
 
 echo "==> [1/6] Installing minimal CachyOS/Arch dependencies"
 if command -v pacman >/dev/null 2>&1; then
-    sudo pacman -S --needed glibc lib32-glibc lib32-gcc-libs curl tar git python
+    if pacman -Q "${REQUIRED_PKGS[@]}" >/dev/null 2>&1; then
+        echo "    All required packages already installed; skipping pacman."
+    elif _can_sudo; then
+        sudo pacman -S --needed "${REQUIRED_PKGS[@]}"
+    else
+        echo "    Non-interactive shell without passwordless sudo; run manually:"
+        echo "      sudo pacman -S --needed ${REQUIRED_PKGS[*]}"
+    fi
 else
     echo "    Skipping pacman (not on Arch/CachyOS)."
 fi
@@ -16,7 +32,7 @@ fi
 echo "==> [2/6] Hardware topology & filesystem checks"
 if command -v lscpu >/dev/null 2>&1; then
     echo "    Verify CCD1 physical core IDs for AllowedCPUs=8-11 in systemd/dayz-server.service:"
-    lscpu -e=CPU,CORE,L3 || true
+    lscpu -e=CPU,CORE,CACHE || true
 fi
 
 mkdir -p "$RUNTIME_ROOT"/{steamcmd,workshop,server,profiles,backups}
@@ -38,14 +54,17 @@ if [ -f "$USER_CGROUP_CONTROLLERS" ]; then
         echo "    cgroup v2 cpuset controller is delegated to user slice (AllowedCPUs=8-11 supported)."
     else
         echo "    cgroup v2 cpuset controller is NOT delegated to user slice."
-        if command -v sudo >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
+        if command -v sudo >/dev/null 2>&1 && [ -d /etc/systemd/system ] && _can_sudo; then
             echo "    Installing /etc/systemd/system/user@.service.d/delegate.conf for AllowedCPUs support..."
             sudo mkdir -p /etc/systemd/system/user@.service.d
             printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf >/dev/null
             sudo systemctl daemon-reload
             echo "    Enabled user@.service delegation (takes effect on next login/reboot; start-server.sh also enforces taskset -c 8-11 immediately)."
         else
-            echo "    Skipping user@.service delegation; start-server.sh enforces taskset -c 8-11 directly."
+            echo "    Run manually to delegate cpuset (start-server.sh also enforces taskset -c 8-11 immediately):"
+            echo "      sudo mkdir -p /etc/systemd/system/user@.service.d"
+            echo "      printf '[Service]\\nDelegate=cpu cpuset io memory pids\\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf"
+            echo "      sudo systemctl daemon-reload"
         fi
     fi
 fi
@@ -67,10 +86,17 @@ fi
 
 echo "==> [4/6] Configuring ufw rules scoped to tailscale0"
 if command -v ufw >/dev/null 2>&1; then
-    sudo ufw allow in on tailscale0 to any port 2302:2305 proto udp
-    sudo ufw allow in on tailscale0 to any port 27016 proto udp
-    if ! sudo ufw status | grep -q "Status: active"; then
-        echo "    WARNING: ufw is currently INACTIVE. DayZServer binds to 0.0.0.0 — enable ufw (e.g., verify SSH rules first, then 'sudo ufw enable') to keep DayZ ports off LAN/Wi-Fi."
+    if _can_sudo; then
+        sudo ufw allow in on tailscale0 to any port 2302:2305 proto udp
+        sudo ufw allow in on tailscale0 to any port 27016 proto udp
+        if ! sudo ufw status | grep -q "Status: active"; then
+            echo "    WARNING: ufw is currently INACTIVE. DayZServer binds to 0.0.0.0 — enable ufw (e.g., verify SSH rules first, then 'sudo ufw enable') to keep DayZ ports off LAN/Wi-Fi."
+        fi
+    else
+        echo "    Non-interactive shell without passwordless sudo; run manually:"
+        echo "      sudo ufw allow in on tailscale0 to any port 2302:2305 proto udp"
+        echo "      sudo ufw allow in on tailscale0 to any port 27016 proto udp"
+        echo "      sudo ufw status"
     fi
 else
     echo "    ufw not installed; open UDP 2302:2305 and 27016 on tailscale0 manually."
@@ -78,6 +104,9 @@ fi
 
 if command -v tailscale >/dev/null 2>&1; then
     echo "    Jupiter Tailscale IPv4: $(tailscale ip -4 || echo unavailable)"
+fi
+if command -v ip >/dev/null 2>&1 && ip link show tailscale0 >/dev/null 2>&1; then
+    echo "    tailscale0 link: $(ip link show tailscale0 | head -n 1)"
 fi
 
 echo "==> [5/6] Initializing secrets.env"
