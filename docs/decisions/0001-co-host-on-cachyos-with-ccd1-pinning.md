@@ -39,7 +39,7 @@ Chosen option: "Native Linux `DayZServer` on CachyOS as a `systemd --user` servi
 
 ### Confirmation
 
-Confirmed via `lscpu -e=CPU,CORE,CACHE`, checking `ps -eo psr,comm | grep DayZServer` while both server and client are running (strictly cores `8-11`), and verifying `systemd/dayz-server.service` and `scripts/start-server.sh`.
+Confirmed via `lscpu -e=CPU,CORE,CACHE`, checking `ps -Lo pid,psr,ni,comm -p $(pgrep -f '(^|/)DayZServer([[:space:]]|$)')` while both server and client are running (strictly cores `8-11`; DayZServer renames `comm` to `enfMain`), and verifying `systemd/dayz-server.service` and `scripts/start-server.sh`.
 
 ## Pros and Cons of the Options
 

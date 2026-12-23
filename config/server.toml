@@ -2,7 +2,7 @@
 hostname = "Jupiter Hardcore PvE (TerjeMods)"
 mission = "dayzOffline.chernarusplus"
 # Set true during the Phase 2 vanilla smoke test; set false for Phase 3 TerjeMods.
-vanilla_mode = false
+vanilla_mode = true
 port = 2302
 steam_query_port = 27016
 rcon_port = 2306
