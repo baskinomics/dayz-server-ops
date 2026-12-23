@@ -25,6 +25,7 @@ class ServerSettings:
     server_time_persistent: int
     instance_id: int
     storage_auto_fix: int
+    vanilla_mode: bool = False
     motd: tuple[str, ...] = ()
 
 
@@ -196,6 +197,7 @@ def load_config(repo_root: Path | None = None) -> AppConfig:
             server_time_persistent=int(srv["server_time_persistent"]),
             instance_id=int(srv["instance_id"]),
             storage_auto_fix=int(srv["storage_auto_fix"]),
+            vanilla_mode=bool(srv.get("vanilla_mode", False)),
             motd=tuple(str(line) for line in srv.get("motd", [])),
         ),
         hardcore=HardcoreSettings(

@@ -248,6 +248,20 @@ def sync_all_mods(cfg: AppConfig) -> tuple[list[Path], list[str], list[str]]:
     return staged_dirs, copied_keys, pruned_keys
 
 
+def sync_staged_keys(cfg: AppConfig) -> tuple[list[str], list[str]]:
+    """Re-sync .bikey files from already-staged enabled mod directories."""
+    staged_dirs = [
+        cfg.paths.server_mods_dir / mod.slug
+        for mod in cfg.mods
+        if mod.enabled and (cfg.paths.server_mods_dir / mod.slug).is_dir()
+    ]
+    return sync_keys(
+        staged_dirs,
+        cfg.paths.keys_dir,
+        cfg.paths.managed_keys_file,
+    )
+
+
 def validate_staged_mods(cfg: AppConfig) -> list[str]:
     """Verify staged mods exist, are strictly lowercase, and have valid PBO/bisign files."""
     errors: list[str] = []

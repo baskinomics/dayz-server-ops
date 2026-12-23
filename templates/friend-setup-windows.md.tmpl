@@ -1,0 +1,70 @@
+# Joining Jupiter Hardcore PvE (Windows Setup Guide)
+
+This guide walks Windows players through connecting to our private **Chernarus Hardcore PvE (TerjeMods)** DayZ server via **Tailscale Node Sharing** — no port forwarding or public server browser required.
+
+> **Privacy note:** Accepting the Tailscale Node Share only routes traffic destined for Jupiter's single `${tailscale_ipv4}` address. Your normal internet, Discord, and other games are completely unaffected.
+
+---
+
+## Step 1: Install Tailscale & Accept the Invite
+
+1. Download and install Tailscale for Windows: <https://tailscale.com/download/windows>
+2. Sign in using a free account (Google, Microsoft, GitHub, etc.).
+3. Open the **Node Share invite link** I sent you and accept the share for **Jupiter**.
+4. Right-click the Tailscale icon in your Windows system tray → **Network Devices** → confirm **Jupiter** appears and note its IPv4 address (`${tailscale_ipv4}`).
+
+---
+
+## Step 2: Subscribe to the Mod Collection
+
+1. Open our Steam Workshop Collection link: `${workshop_collection_url}`
+2. Click **Subscribe to all**.
+3. Wait for Steam to finish downloading all items before launching DayZ.
+
+Mods included in the collection (${mod_count}):
+${mod_bullets}
+
+*(Load order matters — let the official DayZ Launcher handle it cleanly below.)*
+
+---
+
+## Step 3: Connect to the Server
+
+### Option A: Official DayZ Launcher (Recommended)
+1. Open Steam → launch **DayZ** (select *Play DayZ*).
+2. Go to the **Mods** tab and enable all ${mod_count} mods listed above (save them as a preset, e.g., `Jupiter Terje PvE`).
+3. Go to the **Servers** tab → click **Direct Connect**.
+4. Enter:
+   - **IP:** `${tailscale_ipv4}`
+   - **Port:** `${port}`
+5. Click **Connect**.
+
+### Option B: Steam Launch Options (Advanced)
+Bare `-mod=` launch options on Windows do **not** resolve lowercase server slugs like `@terje-core` automatically — they require matching `!Workshop/@<Exact Workshop Title>` folder names (or custom symlinks). Prefer **Option A** above unless you have already mapped the exact `!Workshop/` folder names.
+
+If you have matching `@` folder names, connect with:
+`-connect=${tailscale_ipv4} -port=${port}` alongside your `-mod=!Workshop/@...` list.
+
+---
+
+## Server Rules (Quick Summary)
+- **Strict PvE:** No PvP, looting player bodies maliciously, or sabotaging bases.
+- **Hardcore settings:** 1PP only, no crosshair, dark nights, complex medical/disease mechanics (`TerjeMedicine`), radiation zones (`TerjeRadiation`), and skill progression (`TerjeSkills`).
+
+---
+
+## Troubleshooting
+
+- **"Connecting failed" / Timeout:**
+  - Confirm Tailscale is **Connected** in the system tray and **Jupiter** shows as online.
+  - Double-check you typed the **IPv4** address (`${tailscale_ipv4}`), **not** an IPv6 address.
+  - Confirm the server is currently running on Jupiter.
+- **BattlEye kick / "Client Not Responding":**
+  - Allow `DayZ_x64.exe` and `BEService` through **Windows Defender Firewall** (both Private and Public networks).
+  - Test direct peer-to-peer connectivity from PowerShell/Command Prompt:
+    ```powershell
+    tailscale ping ${tailscale_ipv4}
+    ```
+    You want to see `via <ip>:<port>` (direct), not `via DERP(...)` (relay). Let me know if it stays stuck on `DERP` so we can check NAT/UDP routing.
+- **Signature / Mod mismatch kick:**
+  - In the DayZ Launcher **Mods** tab, right-click the affected mod → **Repair**, then reconnect.

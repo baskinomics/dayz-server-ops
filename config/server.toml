@@ -1,6 +1,8 @@
 [server]
 hostname = "Jupiter Hardcore PvE (TerjeMods)"
 mission = "dayzOffline.chernarusplus"
+# Set true during the Phase 2 vanilla smoke test; set false for Phase 3 TerjeMods.
+vanilla_mode = false
 port = 2302
 steam_query_port = 27016
 rcon_port = 2306
@@ -21,6 +23,8 @@ motd = [
 ]
 
 [hardcore]
+# Note: when enable_cfg_gameplay_file = 1, mission/overlays/cfggameplay.json takes
+# precedence for disablePersonalLight and lightingConfig — keep both in sync.
 disable_3rd_person = 1
 disable_crosshair = 1
 disable_personal_light = 1

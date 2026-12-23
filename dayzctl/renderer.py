@@ -94,8 +94,9 @@ def render_battleye_cfg(cfg: AppConfig, secrets: Secrets, *, force: bool = False
     return out_path
 
 
-def build_server_launch_args(cfg: AppConfig) -> list[str]:
+def build_server_launch_args(cfg: AppConfig, *, vanilla: bool = False) -> list[str]:
     """Build exact CLI argument list for ./DayZServer."""
+    use_vanilla = vanilla or cfg.server.vanilla_mode
     client_server, server_only = split_mod_lists(cfg.mods)
 
     args = [
@@ -110,22 +111,64 @@ def build_server_launch_args(cfg: AppConfig) -> list[str]:
         "-netlog",
         "-freezecheck",
     ]
-    if client_server:
-        mod_arg = ";".join(f"mods/{slug}" for slug in client_server)
-        args.append(f"-mod={mod_arg}")
-    if server_only:
-        smod_arg = ";".join(f"mods/{slug}" for slug in server_only)
-        args.append(f"-serverMod={smod_arg}")
+    if not use_vanilla:
+        if client_server:
+            mod_arg = ";".join(f"mods/{slug}" for slug in client_server)
+            args.append(f"-mod={mod_arg}")
+        if server_only:
+            smod_arg = ";".join(f"mods/{slug}" for slug in server_only)
+            args.append(f"-serverMod={smod_arg}")
     return args
 
 
-def build_client_launch_args(cfg: AppConfig, host: str | None = None) -> str:
+def build_client_launch_args(
+    cfg: AppConfig,
+    host: str | None = None,
+    *,
+    mode: str = "proton",
+    remote: bool = False,
+    vanilla: bool = False,
+) -> str:
     """Build matching client launch options string (excludes server_only mods)."""
-    client_server, _ = split_mod_lists(cfg.mods)
-    target_host = host or "127.0.0.1"
+    if mode not in {"proton", "slug"}:
+        raise ValueError(f"Unsupported client-args mode '{mode}' (expected 'proton' or 'slug')")
+
+    use_vanilla = vanilla or cfg.server.vanilla_mode
+    target_host = host if host is not None else (cfg.access.tailscale_ipv4 if remote else "127.0.0.1")
+
+    client_mods = [mod for mod in cfg.mods if mod.enabled and mod.role == "client_server"]
     parts: list[str] = []
-    if client_server:
-        parts.append(f"-mod={';'.join(client_server)}")
+    if not use_vanilla and client_mods:
+        if mode == "proton":
+            mod_paths = [
+                f"Z:{(cfg.paths.client_workshop_dir / mod.id).as_posix()}"
+                for mod in client_mods
+            ]
+            parts.append(f"-mod={';'.join(mod_paths)}")
+        else:
+            parts.append(f"-mod={';'.join(mod.slug for mod in client_mods)}")
     parts.append(f"-connect={target_host}")
     parts.append(f"-port={cfg.server.port}")
     return " ".join(parts)
+
+
+def render_friend_guide(cfg: AppConfig, output_path: Path | None = None) -> Path:
+    """Render docs/friend-setup-windows.md from template + server.toml + mods.toml."""
+    tmpl_path = cfg.repo_root / "templates" / "friend-setup-windows.md.tmpl"
+    tmpl = Template(tmpl_path.read_text(encoding="utf-8"))
+
+    client_mods = [mod for mod in cfg.mods if mod.enabled and mod.role == "client_server"]
+    mod_bullets = "\n".join(f"- `{mod.slug}` (`{mod.id}`)" for mod in client_mods)
+
+    rendered = tmpl.substitute(
+        tailscale_ipv4=cfg.access.tailscale_ipv4,
+        port=cfg.server.port,
+        workshop_collection_url=cfg.mods_settings.workshop_collection_url,
+        mod_count=len(client_mods),
+        mod_bullets=mod_bullets,
+    )
+
+    out_path = output_path or (cfg.repo_root / "docs" / "friend-setup-windows.md")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(rendered, encoding="utf-8")
+    return out_path
