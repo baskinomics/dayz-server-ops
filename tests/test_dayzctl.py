@@ -39,8 +39,10 @@ from dayzctl.mods import (
 from dayzctl.renderer import (
     build_client_launch_args,
     build_server_launch_args,
+    is_server_running,
     render_battleye_cfg,
     render_friend_guide,
+    render_friend_guide_html,
     render_server_cfg,
 )
 
@@ -287,6 +289,17 @@ class TestMissionRendererAndBackup(unittest.TestCase):
             self.assertFalse(any(a.startswith("-mod=") or a.startswith("-serverMod=") for a in sargs_cfg_vanilla))
             self.assertEqual(build_client_launch_args(vanilla_cfg), "-connect=127.0.0.1 -port=2302")
 
+    def test_is_server_running_uses_cmdline_match(self) -> None:
+        with mock.patch("dayzctl.renderer.subprocess.run") as mock_run:
+            mock_run.return_value = mock.Mock(returncode=0)
+            self.assertTrue(is_server_running())
+            cmd = mock_run.call_args[0][0]
+            self.assertEqual(cmd[0:2], ["pgrep", "-f"])
+            self.assertIn("DayZServer", cmd[2])
+
+            mock_run.return_value = mock.Mock(returncode=1)
+            self.assertFalse(is_server_running())
+
     def test_render_friend_guide(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -301,6 +314,37 @@ class TestMissionRendererAndBackup(unittest.TestCase):
             self.assertIn("`@terje-core` (`200`)", text)
             self.assertNotIn("`@nopvp`", text)
             self.assertIn("enable all 2 mods", text)
+            self.assertIn("DZSA Launcher", text)
+
+    def test_render_friend_guide_html(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            cfg = _make_temp_config(base)
+            out_path = base / "friend-setup-windows.html"
+            rendered = render_friend_guide_html(cfg, output_path=out_path)
+            text = rendered.read_text(encoding="utf-8")
+            self.assertIn("100.64.0.10", text)
+            self.assertIn("2302", text)
+            self.assertIn('href="https://example.com/collection"', text)
+            self.assertIn("@cf", text)
+            self.assertIn("@terje-core", text)
+            self.assertNotIn("@nopvp", text)
+            self.assertIn("Do <strong>NOT</strong> use", text)
+            self.assertIn("DZSA Launcher", text)
+
+            # Placeholder URL & HTML escaping
+            placeholder_cfg = dataclasses.replace(
+                cfg,
+                mods_settings=dataclasses.replace(
+                    cfg.mods_settings,
+                    workshop_collection_url="https://steamcommunity.com/sharedfiles/filedetails/?id=REPLACE_WITH_COLLECTION_ID",
+                ),
+                access=AccessSettings(tailscale_ipv4="100.64.0.10<script>"),
+            )
+            ph_text = render_friend_guide_html(placeholder_cfg, output_path=out_path).read_text(encoding="utf-8")
+            self.assertIn("Collection link pending", ph_text)
+            self.assertNotIn("100.64.0.10<script>", ph_text)
+            self.assertIn("100.64.0.10&lt;script&gt;", ph_text)
 
     def test_backup_excludes_logs_and_prunes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -19,6 +19,7 @@ from .renderer import (
     is_server_running,
     render_battleye_cfg,
     render_friend_guide,
+    render_friend_guide_html,
     render_server_cfg,
 )
 from .status import collect_status, format_status_report
@@ -193,8 +194,10 @@ def _cmd_client_args(args: argparse.Namespace) -> int:
 
 def _cmd_render_friend_guide(_: argparse.Namespace) -> int:
     cfg = load_config()
-    out_path = render_friend_guide(cfg)
-    print(f"Rendered {out_path}")
+    md_path = render_friend_guide(cfg)
+    html_path = render_friend_guide_html(cfg)
+    print(f"Rendered {md_path}")
+    print(f"Rendered {html_path}")
     return 0
 
 
@@ -309,7 +312,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cargs.add_argument("--vanilla", action="store_true", help="Omit -mod= argument.")
     p_cargs.set_defaults(func=_cmd_client_args)
 
-    p_fguide = sub.add_parser("render-friend-guide", help="Render docs/friend-setup-windows.md from server/mods config.")
+    p_fguide = sub.add_parser("render-friend-guide", help="Render docs/friend-setup-windows.{md,html} from server/mods config.")
     p_fguide.set_defaults(func=_cmd_render_friend_guide)
 
     p_adr = sub.add_parser("adr", help="Manage MADR 4.0 architectural decision records under docs/decisions/.")

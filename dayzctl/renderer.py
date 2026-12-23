@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import os
 from pathlib import Path
 from string import Template
@@ -12,10 +13,14 @@ from .mods import split_mod_lists
 
 
 def is_server_running() -> bool:
-    """Return True if a DayZServer process appears active."""
+    """Return True if a DayZServer process appears active.
+
+    Linux DayZServer renames its main thread comm from 'DayZServer' to 'enfMain',
+    so match against the full command line (-f) instead of process name (-x).
+    """
     try:
         res = subprocess.run(
-            ["pgrep", "-x", "DayZServer"],
+            ["pgrep", "-f", r"(^|/)DayZServer([[:space:]]|$)"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=False,
@@ -169,6 +174,50 @@ def render_friend_guide(cfg: AppConfig, output_path: Path | None = None) -> Path
     )
 
     out_path = output_path or (cfg.repo_root / "docs" / "friend-setup-windows.md")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(rendered, encoding="utf-8")
+    return out_path
+
+
+def render_friend_guide_html(cfg: AppConfig, output_path: Path | None = None) -> Path:
+    """Render standalone HTML visual guide docs/friend-setup-windows.html from template."""
+    tmpl_path = cfg.repo_root / "templates" / "friend-setup-windows.html.tmpl"
+    tmpl = Template(tmpl_path.read_text(encoding="utf-8"))
+
+    client_mods = [mod for mod in cfg.mods if mod.enabled and mod.role == "client_server"]
+    mod_chips_lines: list[str] = []
+    for idx, mod in enumerate(client_mods, start=1):
+        slug = html.escape(mod.slug, quote=True)
+        mod_id = html.escape(mod.id, quote=True)
+        mod_chips_lines.append(
+            f'        <li class="mod-chip"><span class="mod-order">{idx}</span>'
+            f'<span><span class="mod-name mono">{slug}</span>'
+            f'<span class="mod-id mono">{mod_id}</span></span></li>'
+        )
+    mod_chips_html = "\n".join(mod_chips_lines)
+
+    ws_url = cfg.mods_settings.workshop_collection_url
+    if ws_url and "REPLACE_WITH_COLLECTION_ID" not in ws_url:
+        escaped_url = html.escape(ws_url, quote=True)
+        collection_cta_html = (
+            f'<a class="cta-btn" href="{escaped_url}" target="_blank" '
+            'rel="noopener noreferrer">Open Steam Workshop Collection</a>'
+        )
+    else:
+        collection_cta_html = (
+            '<span class="cta-pending">Collection link pending — ask the host for the Steam Workshop Collection URL</span>'
+        )
+
+    rendered = tmpl.substitute(
+        tailscale_ipv4=html.escape(cfg.access.tailscale_ipv4, quote=True),
+        port=html.escape(str(cfg.server.port), quote=True),
+        workshop_collection_url=html.escape(ws_url, quote=True),
+        mod_count=str(len(client_mods)),
+        mod_chips_html=mod_chips_html,
+        collection_cta_html=collection_cta_html,
+    )
+
+    out_path = output_path or (cfg.repo_root / "docs" / "friend-setup-windows.html")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(rendered, encoding="utf-8")
     return out_path
